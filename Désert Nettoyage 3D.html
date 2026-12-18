@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Désert Nettoyage 3D</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#e9c48f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#3b2612;user-select:none;-webkit-user-select:none}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+  .panel{position:fixed;z-index:10;background:rgba(255,248,235,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(120,70,20,.2);border-radius:16px;box-shadow:0 10px 30px rgba(90,45,0,.22)}
+  button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:8px 12px;background:#e8a33d;color:#2b1a05;font-weight:600;transition:transform .08s,filter .15s}
+  button:hover:not(:disabled){filter:brightness(1.07)}
+  button:active:not(:disabled){transform:scale(.97)}
+  button:disabled{opacity:.4;cursor:default}
+  button.ghost{background:transparent;border:1px solid rgba(120,70,20,.35);color:#3b2612}
+  #hud{top:14px;left:14px;padding:13px 15px;width:272px}
+  .ttl{font-weight:800;font-size:14px;margin-bottom:9px}
+  .row{display:flex;justify-content:space-between;align-items:center;font-size:13.5px;margin:3px 0;gap:8px}
+  .row span{opacity:.72}
+  .row b{font-variant-numeric:tabular-nums;text-align:right}
+  .bar{height:9px;border-radius:6px;background:rgba(120,70,20,.14);overflow:hidden;margin:5px 0 7px}
+  .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f6c25b,#de7526);transition:width .25s}
+  #loadbar>i{background:linear-gradient(90deg,#9ad5f5,#2a7fc4)}
+  #loadbar.full>i{background:linear-gradient(90deg,#ff8a65,#e53935)}
+  #hud .eq{font-size:17px;letter-spacing:2px}
+  /* Aide et menu : masqués, appelés par F1 et Échap */
+  .modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;
+    background:rgba(55,32,8,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+  .modal .box{max-width:460px;margin:16px;padding:22px 26px;background:rgba(255,248,235,.97);
+    border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+  .modal h2{margin:0 0 12px;font-size:20px}
+  #help .box{font-size:13px;line-height:1.95}
+  #menu .box{width:260px;text-align:center}
+  #menu button{display:block;width:100%;margin:7px 0;padding:11px}
+  #mmBox{top:14px;right:14px;padding:8px}
+  #mmBox canvas{display:block;border-radius:10px;image-rendering:pixelated}
+  #mmLeg{display:flex;gap:9px;align-items:center;justify-content:center;font-size:10px;margin-top:6px;opacity:.75}
+  #mmLeg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px;vertical-align:-1px}
+  @media (max-width:860px){#mmBox{display:none}}
+  #bar{bottom:12px;left:12px;display:flex;align-items:center;gap:8px;padding:5px 9px;
+    font-size:11px;opacity:.5;transition:opacity .2s}
+  #bar:hover{opacity:1}
+  #bar button{padding:3px 8px;font-size:12px;background:transparent;border:1px solid rgba(120,70,20,.4)}
+  kbd{background:#fff;border:1px solid #c9a46a;border-bottom-width:2px;border-radius:5px;padding:0 5px;font-family:inherit;font-size:11px}
+  #shop{top:0;right:0;bottom:0;width:min(430px,100%);border-radius:0;transform:translateX(105%);transition:transform .28s;display:flex;flex-direction:column}
+  #shop.open{transform:none}
+  #shopHead{padding:13px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(120,70,20,.15)}
+  #shopBody{overflow-y:auto;padding:2px 14px 18px;flex:1}
+  .sec{font-weight:800;margin:15px 0 7px;font-size:12px;text-transform:uppercase;letter-spacing:.7px;opacity:.6}
+  .card{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.62);border-radius:12px;padding:9px 10px;margin-bottom:7px}
+  .card.cur{background:#fff1d0;box-shadow:inset 0 0 0 2px #de7526}
+  .card .ic{font-size:25px;width:34px;text-align:center;flex:0 0 34px}
+  .card .info{flex:1;min-width:0;font-size:12.5px;line-height:1.35}
+  .card .info b{font-size:13.5px}
+  .card .info small{opacity:.7;display:block;font-size:11.5px}
+  .card button{white-space:nowrap;font-size:12.5px;padding:7px 10px}
+  #dumpBtn{position:fixed;bottom:116px;left:50%;transform:translateX(-50%);padding:13px 22px;font-size:15px;display:none;background:#ff7043;color:#fff;box-shadow:0 6px 18px rgba(200,60,20,.4);z-index:10}
+  #toast{top:14px;left:50%;transform:translate(-50%,-18px);padding:9px 17px;opacity:0;transition:all .28s;pointer-events:none;font-weight:600;max-width:70vw;text-align:center}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  #saved{position:fixed;bottom:14px;right:14px;font-size:11.5px;opacity:0;transition:opacity .5s;background:rgba(255,248,235,.9);padding:6px 10px;border-radius:9px;z-index:10}
+  #over{inset:0;border-radius:0;display:flex;align-items:center;justify-content:center;background:rgba(55,32,8,.5);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:50;border:0;box-shadow:none}
+  #over .box{max-width:530px;margin:16px;padding:26px 30px;background:rgba(255,248,235,.97);border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+  h1{margin:0 0 8px;font-size:27px}
+  .lead{font-size:14.5px;line-height:1.55}
+  .keys{font-size:13px;line-height:1.9;margin:14px 0 10px}
+  .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+  .hide{display:none!important}
+  @media (max-width:760px){#hud{width:auto;right:14px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="panel">
+  <div class="row" style="font-size:19px;margin-bottom:2px"><b id="money">0 €</b><b class="eq" id="eq">—</b></div>
+  <div class="row"><span id="zoneN">—</span><b id="left">—</b></div>
+  <div class="bar"><i id="zonebar"></i></div>
+  <div class="row"><span>Chargement</span><b id="loadT">0 / 0</b></div>
+  <div class="bar" id="loadbar"><i id="loadfill"></i></div>
+  <div class="row" style="font-size:12px"><span>Désert déblayé</span><b id="pct">0.00 %</b></div>
+  <div class="bar"><i id="progbar"></i></div>
+</div>
+
+<div id="mmBox" class="panel">
+  <canvas id="mm" width="176" height="176"></canvas>
+  <div id="mmLeg">
+    <span><i style="background:#e8ce8c"></i>sable</span>
+    <span><i style="background:#5c4a38"></i>déblayé</span>
+    <span><i style="background:#ffc400"></i>chantier</span>
+  </div>
+</div>
+
+<div id="bar" class="panel">
+  <button id="menuBtn" title="Menu (Échap)">☰</button>
+  <span><kbd>F1</kbd> aide · <kbd>Échap</kbd> menu</span>
+</div>
+
+<div id="help" class="modal hide">
+  <div class="box">
+    <h2>Commandes</h2>
+    <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> se déplacer (ou <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>)<br>
+    <kbd>Espace</kbd> ou clic gauche maintenu : creuser<br>
+    <kbd>E</kbd> vider le chargement dans la trémie<br>
+    <kbd>B</kbd> boutique — l'outil en service est toujours le dernier acheté<br>
+    Clic droit glissé ou <kbd>←</kbd><kbd>→</kbd> : tourner la caméra<br>
+    Molette : zoom · <kbd>M</kbd> minicarte<br>
+    <kbd>F1</kbd> cette aide · <kbd>Échap</kbd> menu<br>
+    <br>
+    <b>Repères au sol</b><br>
+    Cercle vert : portée du dépôt, pour vider<br>
+    Cercle jaune : limite du chantier en cours
+    <div class="btns" style="justify-content:center"><button id="helpClose">Fermer</button></div>
+  </div>
+</div>
+
+<div id="menu" class="modal hide">
+  <div class="box">
+    <h2>Pause</h2>
+    <button id="mResume">Reprendre</button>
+    <button id="mHelp" class="ghost">Commandes (F1)</button>
+    <button id="mShop" class="ghost">Boutique (B)</button>
+    <button id="mReset" class="ghost">Réinitialiser la partie</button>
+  </div>
+</div>
+
+<button id="dumpBtn">⬇ Vider (E)</button>
+<div id="toast" class="panel"></div>
+<div id="saved" class="hide">💾 Sauvegardé</div>
+
+<div id="shop" class="panel">
+  <div id="shopHead"><b style="font-size:17px">🛒 Boutique</b><button class="ghost" id="closeShop">Fermer (B)</button></div>
+  <div id="shopBody">
+    <div class="sec">📍 Chantier en cours</div><div id="lZone"></div>
+    <div class="sec">⛏️ Outil de creusage</div><div id="lTools"></div>
+    <div class="sec">🛻 Transport</div><div id="lHaul"></div>
+    <div class="sec">🏭 Zone de dépôt</div><div id="lDepot"></div>
+    <div class="sec">⚙️ Améliorations</div><div id="lUp"></div>
+    <div class="sec">Partie</div><button class="ghost" id="resetBtn">Réinitialiser la partie</button>
+  </div>
+</div>
+
+<div id="over" class="panel">
+  <div class="box">
+    <h1>Désert Nettoyage 3D</h1>
+    <div class="lead">Vous arrivez au milieu du désert avec une <b>cuillère</b>, et rien pour transporter le sable : chaque cuillerée doit être portée jusqu'à la trémie. Le premier chantier, <b>le seuil</b>, fait sept litres et demi — une quinzaine d'allers-retours.<br><br>Avec la prime, achetez un <b>bol</b>, puis un <b>seau</b>, une <b>brouette</b>, une remorque, un tracteur, un camion, un train, et enfin la suceuse à sable qui aspire en continu. Neuf chantiers de plus en plus vastes, jusqu'au grand erg et ses dunes de 20 m. Les volumes sont réalistes.</div>
+    <div class="keys">
+      <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> se déplacer · <kbd>Espace</kbd> ou clic gauche : creuser<br>
+      <kbd>E</kbd> vider dans la zone de dépôt<br>
+      <kbd>B</kbd> boutique · clic droit glissé : tourner · molette : zoom
+    </div>
+    <div style="font-size:12px;opacity:.7">Sauvegarde automatique dans le navigateur. Le terrain creusé est conservé.</div>
+    <div class="btns">
+      <button id="startBtn">Commencer</button>
+      <button id="newBtn" class="ghost hide">Nouvelle partie</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+if (!window.THREE) {
+  document.getElementById('over').innerHTML =
+    '<div class="box"><h1>Moteur 3D indisponible</h1><div class="lead">La bibliothèque Three.js n\'a pas pu être chargée. Rechargez la page, ou ouvrez-la dans un navigateur qui ne bloque pas les CDN.</div></div>';
+  return;
+}
+
+/* ========== CONSTANTES ========== */
+const SAVE_KEY = 'desert-nettoyage-3d-v3';
+const SIZE = 800, HALF = SIZE / 2, N = 320, CELL = SIZE / N, CELL2 = CELL * CELL, V = N + 1;
+const MAX_H = 26, PAD = 10;
+const DEPOT = { x: 0, z: 0, flat: 2 };
+const BASE_PRICE = 60;   // € par m³ livré
+
+const TOOLS = [
+  { n: 'Cuillère',           i: '🥄', p: 0,     r: 2.5,  rate: 0.0018, d: 'Une cuillère de cantine, 15 ml par coup.' },
+  { n: 'Petite pelle',       i: '🥘', p: 50,    r: 3.0,  rate: 0.0042, d: 'Truelle de maçon : six fois mieux.' },
+  { n: 'Pelle',              i: '🪏', p: 400,   r: 4.0,  rate: 0.0190, d: 'Vraie pelle de terrassier, manche long.' },
+  { n: 'Pelleteuse portée',  i: '🦾', p: 3000,  r: 7.0,  rate: 0.0200, d: 'Bras hydraulique monté sur harnais.' },
+  { n: 'Excavatrice géante', i: '🏗️', p: 18000, r: 12.0, rate: 0.4000, d: 'Godet de chantier. Le désert tremble.' }
+];
+const HAULERS = [
+  { n: 'À la cuillère',   i: '🥄', p: 0,       cap: 0.0005, sp: 1.00, rm: 1,  d: 'Un demi-litre par voyage : vous videz la cuillère à chaque coup.' },
+  { n: 'Bol',             i: '🥣', p: 15,      cap: 0.002,  sp: 1.00, rm: 1,  d: 'Deux litres tenus à la main, quatre fois moins de trajets.' },
+  { n: 'Seau',            i: '🪣', p: 90,      cap: 0.010,  sp: 1.00, rm: 1,  d: 'Dix litres. Un vrai seau de chantier.' },
+  { n: 'Brouette',        i: '🛞', p: 450,     cap: 0.08,   sp: 1.05, rm: 1,  d: '80 litres. Une roue, deux bras, du courage.' },
+  { n: 'Remorque',        i: '🛒', p: 2500,    cap: 0.5,    sp: 1.15, rm: 1,  d: 'Remorque de jardin, un demi-mètre cube.' },
+  { n: 'Tracteur',        i: '🚜', p: 14000,   cap: 6,      sp: 1.40, rm: 1,  d: 'Tracteur et sa benne agricole de 6 m³.' },
+  { n: 'Camion',          i: '🚛', p: 80000,   cap: 15,     sp: 1.75, rm: 1,  d: 'Camion-benne de chantier, 15 m³.' },
+  { n: 'Train',           i: '🚂', p: 450000,  cap: 1500,   sp: 2.20, rm: 1,  d: 'Locomotive et ses wagons-trémies.' },
+  { n: 'Suceuse à sable', i: '🌀', p: 4000000, cap: Infinity, sp: 1.60, rm: 12, d: 'Drague aspirante : le sable part en continu par conduite, plus aucun voyage.' }
+];
+const DEPOT_UP = [
+  { k: 'dSpeed',  n: 'Trémie de vidage',   i: '⏩', base: 200, max: 9, d: 'Vide le chargement plus vite' },
+  { k: 'dPrice',  n: 'Contrat de reprise', i: '💶', base: 400, max: 9, d: '+50 % par m³ livré, par niveau' },
+  { k: 'dRadius', n: 'Rayon de collecte',  i: '📡', base: 600, max: 9, d: "+9 m de portée : moins d'aller-retours" }
+];
+const UPGRADES = [
+  { k: 'uRate',  n: 'Force de creusage',    i: '💪', base: 150,  max: 15, d: '+12 % de débit de creusage' },
+  { k: 'uRad',   n: 'Largeur de passe',     i: '↔️', base: 220,  max: 15, d: '+8 % de rayon de creusage' },
+  { k: 'uPower', n: 'Puissance hydraulique', i: '⚡', base: 1500, max: 12, d: '+30 % de débit : le gros levier de fin de partie' },
+  { k: 'uSpeed', n: 'Vitesse de marche',    i: '🥾', base: 160,  max: 15, d: '+15 % de vitesse de déplacement' },
+  { k: 'uCap',   n: 'Capacité de benne',    i: '🛢️', base: 180,  max: 10, d: '+30 % de capacité de transport' }
+];
+const ZONES = [
+  { n: 'Le seuil',           r: 3,   rw: 25 },
+  { n: 'Le pas de la porte', r: 4.5, rw: 110 },
+  { n: "L'entrée",           r: 7.5, rw: 500 },
+  { n: 'La cour',            r: 12,  rw: 2800 },
+  { n: 'Le parking',         r: 20,  rw: 16000 },
+  { n: "La piste d'accès",   r: 45,  rw: 90000 },
+  { n: 'Les abords',         r: 62,  rw: 500000 },
+  { n: 'Le plateau',         r: 130, rw: 4500000 },
+  { n: 'Le grand erg',       r: 600, rw: 15000000 }
+];
+const FLOOR = [0.55, 0.45, 0.34], SAND = [0.96, 0.84, 0.60], DUNE = [0.82, 0.58, 0.33];
+
+/* ========== HELPERS ========== */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const cN = v => clamp(v, 0, N);
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString('fr-FR');
+const fmtV = n => !isFinite(n) ? '∞'
+  : n >= 1000 ? fmt(n) : n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2);
+// Sous le mètre cube on parle en litres
+const fmtVol = n => !isFinite(n) ? '∞'
+  : n >= 1 ? fmtV(n) + ' m³'
+  : n >= 0.01 ? (n * 1000).toFixed(0) + ' L'
+  : (n * 1000).toFixed(1) + ' L';
+const lerpA = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
+
+/* ========== ÉTAT ========== */
+function fresh() {
+  return {
+    money: 0, tool: 0, owned: [true, false, false, false, false], haul: 0,
+    lv: { dSpeed: 0, dPrice: 0, dRadius: 0, uRate: 0, uRad: 0, uCap: 0, uSpeed: 0, uPower: 0 },
+    load: 0, dug: 0, initial: 0, won: false,
+    zone: 0, zoneTot: [],
+    px: 9, pz: 9, yaw: Math.PI, camYaw: 0.6, camDist: 14
+  };
+}
+let S = fresh();
+let paused = true, shopOpen = false, digMouse = false, rotating = false, dumpHeld = false;
+const keys = {};
+
+const haul      = () => HAULERS[S.haul];
+const flux      = () => !isFinite(haul().cap);        // suceuse : plus de voyages
+const capacity  = () => haul().cap * (1 + 0.30 * S.lv.uCap);
+const digRadius = () => TOOLS[S.tool].r * (1 + 0.08 * S.lv.uRad);
+const digRate   = () => TOOLS[S.tool].rate * haul().rm * (1 + 0.12 * S.lv.uRate) * (1 + 0.30 * S.lv.uPower);
+const walkSpeed = () => 4.5 * haul().sp * (1 + 0.15 * S.lv.uSpeed);
+const collectR  = () => 5 + 6 * S.lv.dRadius;
+const zone      = () => ZONES[Math.min(S.zone, ZONES.length - 1)];
+const pricePerM = () => BASE_PRICE * (1 + 0.5 * S.lv.dPrice);
+const unloadDur = () => clamp(capacity() * 4, 0.3, 3.2) / (1 + 0.55 * S.lv.dSpeed);
+const depotTier = () => Math.min(4, S.lv.dSpeed + S.lv.dPrice + S.lv.dRadius);
+// Doux au début, puis x3 par niveau : de quoi absorber les fortunes de fin de partie
+const costOf = (base, lv) => Math.round(base * Math.pow(2.15, Math.min(lv, 6)) * Math.pow(3, Math.max(0, lv - 6)));
+
+/* ========== TERRAIN ========== */
+const H = new Float32Array(V * V);
+const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, oct) {
+  let s = 0, a = 0.5, f = 1;
+  for (let o = 0; o < (oct || 4); o++) { s += a * vnoise(x * f, y * f); f *= 2.03; a *= 0.5; }
+  return s;
+}
+function desertH(x, z) {
+  // Dunes séparées par du sol nu, jusqu'à ~21 m de haut
+  const big = fbm(x * 0.0032 + 11.3, z * 0.0032 - 5.7);
+  const rid = fbm(x * 0.0085 - 3.1, z * 0.0085 + 8.2, 3);
+  const fin = fbm(x * 0.035, z * 0.035, 2);
+  const dune = clamp((big - 0.38) * 70 + Math.pow(rid, 2.2) * 7 + fin * 1.3 - 0.6, 0, MAX_H);
+  const d = Math.hypot(x - DEPOT.x, z - DEPOT.z);
+  if (d >= 200) return dune;
+  // Près du dépôt : un voile de 1,5 à 5 cm, comme après une tempête de sable.
+  // Il s'épaissit avec la distance et se fond dans les dunes vers 200 m.
+  const n = 0.5 + fin * 1.0;
+  // 0,7 mm au pied du dépôt : de quoi remplir une cuillère, pas plus
+  const thin = (0.0007 + 0.045 * clamp((d - 3) / 40, 0, 1)) * n;
+  const t = clamp((d - 60) / 140, 0, 1);
+  return thin * (1 - t) + dune * t;
+}
+function genTerrain() {
+  for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
+    const x = -HALF + i * CELL, z = -HALF + j * CELL;
+    const dd = Math.hypot(x - DEPOT.x, z - DEPOT.z);
+    let h = desertH(x, z);
+    if (dd < DEPOT.flat + 0.6) h *= clamp((dd - DEPOT.flat) / 0.6, 0, 1);
+    H[j * V + i] = h;
+  }
+}
+function totalVolume() { let t = 0; for (let k = 0; k < H.length; k++) t += H[k]; return t * CELL2; }
+// Sable restant dans un disque autour du dépôt : sert de jauge de chantier
+function zoneVolume(r) {
+  const r2 = r * r, t0 = 0;
+  const i0 = cN(Math.floor((DEPOT.x - r + HALF) / CELL)), i1 = cN(Math.ceil((DEPOT.x + r + HALF) / CELL));
+  const j0 = cN(Math.floor((DEPOT.z - r + HALF) / CELL)), j1 = cN(Math.ceil((DEPOT.z + r + HALF) / CELL));
+  let t = 0;
+  for (let j = j0; j <= j1; j++) {
+    const dz = (-HALF + j * CELL) - DEPOT.z;
+    for (let i = i0; i <= i1; i++) {
+      const dx = (-HALF + i * CELL) - DEPOT.x;
+      if (dx * dx + dz * dz > r2) continue;
+      t += H[j * V + i];
+    }
+  }
+  return t * CELL2;
+}
+function heightAt(x, z) {
+  const fi = clamp((x + HALF) / CELL, 0, N - 1e-4), fj = clamp((z + HALF) / CELL, 0, N - 1e-4);
+  const i = Math.floor(fi), j = Math.floor(fj), tx = fi - i, tz = fj - j;
+  const a = H[j * V + i], b = H[j * V + i + 1], c = H[(j + 1) * V + i], d = H[(j + 1) * V + i + 1];
+  return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+}
+const inFlat = (x, z) => (x - DEPOT.x) ** 2 + (z - DEPOT.z) ** 2 < DEPOT.flat * DEPOT.flat;
+
+function digAt(cx, cz, r, step, room) {
+  const r2 = r * r;
+  const i0 = cN(Math.floor((cx - r + HALF) / CELL)), i1 = cN(Math.ceil((cx + r + HALF) / CELL));
+  const j0 = cN(Math.floor((cz - r + HALF) / CELL)), j1 = cN(Math.ceil((cz + r + HALF) / CELL));
+  let want = 0;
+  for (let j = j0; j <= j1; j++) {
+    const z = -HALF + j * CELL, dz = z - cz;
+    for (let i = i0; i <= i1; i++) {
+      const x = -HALF + i * CELL, dx = x - cx, d2 = dx * dx + dz * dz;
+      if (d2 > r2 || inFlat(x, z)) continue;
+      const k = j * V + i; if (H[k] <= 0) continue;
+      want += Math.min(H[k], step * (1 - 0.45 * d2 / r2)) * CELL2;
+    }
+  }
+  if (want <= 0 || room <= 0) return 0;
+  const f = Math.min(1, room / want);
+  let got = 0;
+  for (let j = j0; j <= j1; j++) {
+    const z = -HALF + j * CELL, dz = z - cz;
+    for (let i = i0; i <= i1; i++) {
+      const x = -HALF + i * CELL, dx = x - cx, d2 = dx * dx + dz * dz;
+      if (d2 > r2 || inFlat(x, z)) continue;
+      const k = j * V + i; if (H[k] <= 0) continue;
+      const dh = Math.min(H[k], step * (1 - 0.45 * d2 / r2)) * f;
+      H[k] -= dh; if (H[k] < 1e-4) H[k] = 0;
+      got += dh * CELL2;
+    }
+  }
+  if (got > 0) markDirty(j0, j1);
+  return got;
+}
+
+/* ========== SCÈNE ========== */
+const cv = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.02;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, 2600);
+
+function canvasTex(w, h, draw, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  return t;
+}
+scene.background = canvasTex(4, 512, g => {
+  const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0.00, '#3f86c8'); gr.addColorStop(0.42, '#9ec9e4');
+  gr.addColorStop(0.72, '#eed8ab'); gr.addColorStop(1.00, '#e0b67f');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 512);
+});
+scene.fog = new THREE.Fog(0xe9cb9c, 240, 1050);
+
+scene.add(new THREE.HemisphereLight(0xfff1d6, 0x8f6436, 0.62));
+const sun = new THREE.DirectionalLight(0xffd9a0, 2.3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+const sc = sun.shadow.camera;
+sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 20; sc.far = 420;
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+scene.add(sun); scene.add(sun.target);
+
+// Soleil visible
+const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: canvasTex(128, 128, (g, w) => {
+    const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+    gr.addColorStop(0, 'rgba(255,255,245,1)'); gr.addColorStop(0.22, 'rgba(255,238,190,.95)');
+    gr.addColorStop(0.5, 'rgba(255,215,150,.35)'); gr.addColorStop(1, 'rgba(255,200,130,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+  }), transparent: true, depthWrite: false, fog: false
+}));
+sunSprite.scale.set(420, 420, 1);
+scene.add(sunSprite);
+
+/* ---- Maillage du terrain ---- */
+const pos = new Float32Array(V * V * 3), nor = new Float32Array(V * V * 3), col = new Float32Array(V * V * 3), uv = new Float32Array(V * V * 2);
+const idx = new Uint32Array(N * N * 6);
+{
+  let p = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const a = j * V + i, b = a + 1, c = a + V, d = c + 1;
+    idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d;
+  }
+  for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
+    const k = j * V + i;
+    pos[k * 3] = -HALF + i * CELL; pos[k * 3 + 2] = -HALF + j * CELL;
+    uv[k * 2] = i / N * 70; uv[k * 2 + 1] = j / N * 70;
+  }
+}
+const geo = new THREE.BufferGeometry();
+const aPos = new THREE.BufferAttribute(pos, 3), aNor = new THREE.BufferAttribute(nor, 3), aCol = new THREE.BufferAttribute(col, 3);
+geo.setAttribute('position', aPos); geo.setAttribute('normal', aNor); geo.setAttribute('color', aCol);
+geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+geo.setIndex(new THREE.BufferAttribute(idx, 1));
+const sandTex = canvasTex(256, 256, (g, w) => {
+  const img = g.createImageData(w, w);
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    const rip = Math.sin(2 * Math.PI * (3 * x + 2 * y) / w) * 0.5 + 0.5;
+    const v = 228 + rip * 16 + Math.random() * 11;
+    const o = (y * w + x) * 4;
+    img.data[o] = img.data[o + 1] = img.data[o + 2] = v; img.data[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}, true);
+const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: sandTex, roughness: 0.96, metalness: 0 }));
+terrain.receiveShadow = true; terrain.frustumCulled = false;
+scene.add(terrain);
+
+function refreshRows(j0, j1) {
+  j0 = Math.max(0, j0); j1 = Math.min(N, j1);
+  for (let j = j0; j <= j1; j++) for (let i = 0; i <= N; i++) {
+    const k = j * V + i;
+    const iL = i > 0 ? i - 1 : i, iR = i < N ? i + 1 : i, jD = j > 0 ? j - 1 : j, jU = j < N ? j + 1 : j;
+    const dhx = (H[j * V + iR] - H[j * V + iL]) / ((iR - iL) * CELL);
+    const dhz = (H[jU * V + i] - H[jD * V + i]) / ((jU - jD) * CELL);
+    let nx = -dhx, ny = 1, nz = -dhz;
+    const inv = 1 / Math.hypot(nx, ny, nz); nx *= inv; ny *= inv; nz *= inv;
+    const h = H[k];
+    pos[k * 3 + 1] = h;
+    nor[k * 3] = nx; nor[k * 3 + 1] = ny; nor[k * 3 + 2] = nz;
+    const f = Math.min(1, h / 0.0012), t = Math.min(1, h / 14), sh = 0.78 + 0.22 * ny;
+    let r = FLOOR[0] + (SAND[0] - FLOOR[0]) * f, g = FLOOR[1] + (SAND[1] - FLOOR[1]) * f, b = FLOOR[2] + (SAND[2] - FLOOR[2]) * f;
+    r += (DUNE[0] - r) * t * 0.3; g += (DUNE[1] - g) * t * 0.3; b += (DUNE[2] - b) * t * 0.3;
+    col[k * 3] = r * sh; col[k * 3 + 1] = g * sh; col[k * 3 + 2] = b * sh;
+  }
+}
+function fullRefresh() {
+  refreshRows(0, N);
+  for (const a of [aPos, aNor, aCol]) { a.updateRange.offset = 0; a.updateRange.count = -1; a.needsUpdate = true; }
+}
+let dJ0 = Infinity, dJ1 = -Infinity;
+function markDirty(a, b) { if (a < dJ0) dJ0 = a; if (b > dJ1) dJ1 = b; }
+function flushDirty() {
+  if (dJ0 > dJ1) return;
+  const jA = Math.max(0, dJ0 - 1), jB = Math.min(N, dJ1 + 1);
+  refreshRows(jA, jB);
+  const off = jA * V * 3, cnt = (jB - jA + 1) * V * 3;
+  for (const a of [aPos, aNor, aCol]) { a.updateRange.offset = off; a.updateRange.count = cnt; a.needsUpdate = true; }
+  dJ0 = Infinity; dJ1 = -Infinity;
+}
+
+/* ---- Fabriques de géométrie ---- */
+const MAT = {};
+function mat(color, rough, metal) {
+  const r = rough === undefined ? 0.7 : rough, mt = metal || 0;
+  const key = color + '|' + r + '|' + mt;
+  return MAT[key] || (MAT[key] = new THREE.MeshStandardMaterial({ color: color, roughness: r, metalness: mt }));
+}
+const MATF = {};
+function matFlat(color, rough) {                 // facettes marquées : roche, métal brut
+  const r = rough === undefined ? 0.95 : rough;
+  const key = color + '|' + r;
+  return MATF[key] || (MATF[key] = new THREE.MeshStandardMaterial({ color: color, roughness: r, metalness: 0, flatShading: true }));
+}
+let MATGLASS = null;
+function matGlass() {
+  return MATGLASS || (MATGLASS = new THREE.MeshStandardMaterial({
+    color: 0xaad8f0, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.45 }));
+}
+let MATLAMP = null;
+function matLamp() {
+  return MATLAMP || (MATLAMP = new THREE.MeshStandardMaterial({
+    color: 0xfff3c4, roughness: 0.3, emissive: 0xffd480, emissiveIntensity: 0.8 }));
+}
+// Rocher : sphère dont les sommets sont déplacés par bruit, en facettes
+function rockGeo(r, seed) {
+  const g = new THREE.SphereGeometry(r, 9, 7);
+  const p = g.attributes && g.attributes.position;
+  if (p && p.count) {
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const n = 0.68 + 0.56 * hash(Math.round((x + seed) * 2.3), Math.round((y * 1.9 + z * 3.7 + seed) * 2.1));
+      p.setXYZ(i, x * n, y * n * 0.72, z * n * (0.85 + 0.3 * hash(Math.round(z * 3 + seed), seed)));
+    }
+    if (g.computeVertexNormals) g.computeVertexNormals();
+  }
+  return g;
+}
+function rock(parent, r, x, y, z, color, seed) {
+  const m = new THREE.Mesh(rockGeo(r, seed), matFlat(color, 0.96));
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  m.rotation.set(hash(seed, 1) * 0.6, hash(seed, 2) * 6.28, hash(seed, 3) * 0.6);
+  parent.add(m); return m;
+}
+function glass(parent, w, h, d, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), matGlass());
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function lamp(parent, r, x, y, z) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), matLamp());
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+function box(parent, w, h, d, x, y, z, color, rough, metal) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, rough, metal));
+  m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+}
+function cyl(parent, rt, rb, h, seg, x, y, z, color, rough, metal) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat(color, rough, metal));
+  m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+}
+function sph(parent, r, x, y, z, color, rough) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(color, rough));
+  m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+}
+function wheel(parent, x, y, z, r, w, color) {
+  const m = cyl(parent, r, r, w, 16, x, y, z, color || 0x24201e, 0.92);
+  m.rotation.z = Math.PI / 2;
+  const h = cyl(parent, r * 0.44, r * 0.44, w * 1.12, 12, x, y, z, 0x9aa7ad, 0.45, 0.6);
+  h.rotation.z = Math.PI / 2; h.castShadow = false;
+  return m;
+}
+function pivot(parent, x, y, z) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
+
+/* ---- Personnage ---- */
+const SKIN = 0xd9a371, SHIRT = 0xe2703a, PANTS = 0x3f5a73, HAT = 0xe8d9a8, BOOT = 0x4a3728;
+const CH = new THREE.Group(); scene.add(CH);
+const chRoot = new THREE.Group(); CH.add(chRoot);
+// Torse en deux volumes : épaules plus larges que la taille
+box(chRoot, 0.64, 0.42, 0.35, 0, 1.36, 0, SHIRT, 0.8);
+box(chRoot, 0.54, 0.36, 0.31, 0, 1.0, 0, SHIRT, 0.8);
+box(chRoot, 0.3, 0.1, 0.33, 0, 1.56, 0.02, 0xf28b4f, 0.8);
+const neck = cyl(chRoot, 0.1, 0.11, 0.14, 10, 0, 1.63, 0, SKIN, 0.75);
+const head = box(chRoot, 0.33, 0.33, 0.31, 0, 1.85, 0, SKIN, 0.75);
+box(chRoot, 0.1, 0.1, 0.06, 0, 1.8, 0.17, SKIN, 0.75);          // nez
+cyl(chRoot, 0.43, 0.45, 0.04, 18, 0, 2.0, 0, HAT, 0.85);        // bord du chapeau
+cyl(chRoot, 0.21, 0.24, 0.22, 18, 0, 2.11, 0, HAT, 0.85);       // calotte
+cyl(chRoot, 0.245, 0.245, 0.06, 18, 0, 2.03, 0, 0x8d6e63, 0.8); // ruban
+box(chRoot, 0.32, 0.07, 0.03, 0, 1.88, 0.165, 0x23282b, 0.25, 0.4);
+box(chRoot, 0.6, 0.1, 0.33, 0, 0.84, 0, 0x4e3b2a, 0.7);         // ceinture
+box(chRoot, 0.1, 0.08, 0.03, 0, 0.84, 0.17, 0xd4af37, 0.3, 0.8);// boucle
+// Jambes : cuisse, genou, mollet, chaussure
+const legL = pivot(chRoot, -0.16, 0.8, 0), legR = pivot(chRoot, 0.16, 0.8, 0);
+const kneeL = pivot(legL, 0, -0.38, 0), kneeR = pivot(legR, 0, -0.38, 0);
+for (const [h, k] of [[legL, kneeL], [legR, kneeR]]) {
+  sph(h, 0.13, 0, 0, 0, PANTS, 0.85);
+  box(h, 0.21, 0.4, 0.23, 0, -0.19, 0, PANTS, 0.85);
+  sph(k, 0.105, 0, 0, 0, PANTS, 0.85);
+  box(k, 0.18, 0.36, 0.2, 0, -0.18, 0, PANTS, 0.85);
+  box(k, 0.21, 0.13, 0.33, 0, -0.39, 0.06, BOOT, 0.9);
+  box(k, 0.22, 0.07, 0.22, 0, -0.3, 0.0, BOOT, 0.9);
+}
+// Bras : épaule, coude, avant-bras, main
+const armL = pivot(chRoot, -0.38, 1.47, 0), armR = pivot(chRoot, 0.38, 1.47, 0);
+const elbL = pivot(armL, 0, -0.33, 0), elbR = pivot(armR, 0, -0.33, 0);
+for (const [sh2, el2] of [[armL, elbL], [armR, elbR]]) {
+  sph(sh2, 0.13, 0, 0.02, 0, SHIRT, 0.8);
+  box(sh2, 0.16, 0.34, 0.18, 0, -0.17, 0, SHIRT, 0.8);
+  sph(el2, 0.095, 0, 0, 0, SKIN, 0.78);
+  box(el2, 0.14, 0.3, 0.15, 0, -0.16, 0, SKIN, 0.78);
+  box(el2, 0.13, 0.14, 0.16, 0, -0.36, 0.01, SKIN, 0.78);       // main
+}
+const hand = pivot(elbR, 0, -0.42, 0);
+const backpack = new THREE.Group(); backpack.visible = false; chRoot.add(backpack);
+box(backpack, 0.5, 0.56, 0.26, 0, 1.25, -0.3, 0x4a5a63, 0.6, 0.3);
+
+/* ---- Outils tenus en main ---- */
+let toolGroup = null, machine = null;
+function buildTool(t) {
+  if (toolGroup) { toolGroup.parent.remove(toolGroup); toolGroup = null; }
+  if (machine) { scene.remove(machine.g); machine = null; }
+  backpack.visible = false;
+  CH.visible = t <= 2;               // à partir de la pelleteuse, le joueur EST l'engin
+  if (t <= 2) {
+    const g = new THREE.Group(); hand.add(g); toolGroup = g;
+    if (t === 0) {            // cuillère
+      cyl(g, 0.022, 0.022, 0.42, 8, 0, -0.2, 0, 0xcfd6da, 0.3, 0.85);
+      const b = sph(g, 0.085, 0, -0.43, 0.02, 0xdfe6ea, 0.25);
+      b.scale.set(1, 0.42, 1.5);
+    } else if (t === 1) {     // petite pelle / truelle
+      cyl(g, 0.03, 0.03, 0.5, 8, 0, -0.24, 0, 0x6d4c41, 0.8);
+      box(g, 0.06, 0.1, 0.06, 0, -0.04, 0, 0x37474f, 0.5, 0.4);
+      const bl = box(g, 0.2, 0.02, 0.3, 0, -0.5, 0.06, 0xb0bec5, 0.3, 0.8);
+      bl.rotation.x = 0.25;
+    } else {                  // pelle
+      cyl(g, 0.034, 0.034, 0.95, 8, 0, -0.45, 0, 0x8d6e63, 0.85);
+      box(g, 0.2, 0.05, 0.05, 0, 0.03, 0, 0x5d4037, 0.85);
+      const bl = box(g, 0.3, 0.03, 0.42, 0, -0.95, 0.08, 0x90a4ae, 0.35, 0.8);
+      bl.rotation.x = 0.3;
+      box(g, 0.3, 0.09, 0.03, 0, -0.9, -0.1, 0x78909c, 0.4, 0.7);
+    }
+  } else {
+    machine = buildMachine(t === 4);
+    S.camDist = clamp(S.camDist, t === 4 ? 36 : 21, 70);
+  }
+}
+
+/* ---- Pelleteuse : le joueur devient l'engin ---- */
+function buildMachine(big) {
+  const k = big ? 1.8 : 1.0;
+  const g = new THREE.Group(); scene.add(g);
+  const jaune = big ? 0xef6c00 : 0xf9a825, sombre = 0x2f3c44;
+  // ---- Chenilles : châssis, barbotin, galets, patins ----
+  for (const sx of [-1, 1]) {
+    const tr = new THREE.Group(); g.add(tr);
+    tr.position.set(sx * 1.3 * k, 0, 0);
+    box(tr, 0.78 * k, 0.62 * k, 3.9 * k, 0, 0.5 * k, 0, sombre, 0.75, 0.3);
+    cyl(tr, 0.42 * k, 0.42 * k, 0.8 * k, 16, 0, 0.44 * k, 1.95 * k, 0x5a6a72, 0.6, 0.45).rotation.z = Math.PI / 2;
+    cyl(tr, 0.42 * k, 0.42 * k, 0.8 * k, 16, 0, 0.44 * k, -1.95 * k, 0x5a6a72, 0.6, 0.45).rotation.z = Math.PI / 2;
+    for (let q = 0; q < 4; q++)                                  // galets inférieurs
+      cyl(tr, 0.17 * k, 0.17 * k, 0.84 * k, 10, 0, 0.17 * k, (-1.35 + q * 0.9) * k, 0x44525a, 0.7, 0.4).rotation.z = Math.PI / 2;
+    for (let q = 0; q < 9; q++) {                                 // patins
+      box(tr, 0.92 * k, 0.09 * k, 0.3 * k, 0, 0.015 * k, (-2.0 + q * 0.5) * k, 0x1c1c1c, 0.95);
+      box(tr, 0.92 * k, 0.09 * k, 0.3 * k, 0, 0.87 * k, (-2.0 + q * 0.5) * k, 0x1c1c1c, 0.95);
+    }
+  }
+  box(g, 2.0 * k, 0.34 * k, 2.9 * k, 0, 1.0 * k, 0, 0x3b4a52, 0.65, 0.45);
+  cyl(g, 1.0 * k, 1.1 * k, 0.26 * k, 20, 0, 1.2 * k, 0, 0x5a6a72, 0.5, 0.6);   // couronne d'orientation
+  // ---- Tourelle ----
+  const tur = new THREE.Group(); g.add(tur); tur.position.y = 1.32 * k;
+  box(tur, 2.25 * k, 0.8 * k, 3.3 * k, 0, 0.4 * k, -0.25 * k, jaune, 0.5, 0.3);
+  box(tur, 2.3 * k, 0.12 * k, 3.35 * k, 0, 0.82 * k, -0.25 * k, 0xd98500, 0.6, 0.3);   // tôle de plancher
+  box(tur, 2.3 * k, 0.7 * k, 0.75 * k, 0, 0.42 * k, -2.0 * k, sombre, 0.65, 0.5);      // contrepoids
+  box(tur, 0.95 * k, 0.72 * k, 1.8 * k, 0.62 * k, 1.14 * k, -0.75 * k, 0x46555e, 0.6, 0.4);
+  box(tur, 1.0 * k, 0.1 * k, 0.5 * k, 0.62 * k, 1.5 * k, -0.4 * k, 0x5e6e78, 0.5, 0.5); // grille moteur
+  cyl(tur, 0.09 * k, 0.1 * k, 0.65 * k, 10, 0.62 * k, 1.78 * k, -1.45 * k, 0x23282b, 0.5, 0.6);
+  // Cabine : montants + vitres transparentes
+  const cab = new THREE.Group(); tur.add(cab); cab.position.set(-0.62 * k, 0.8 * k, 0.5 * k);
+  box(cab, 1.0 * k, 0.1 * k, 1.5 * k, 0, 0, 0, 0x3b4a52, 0.6, 0.4);
+  box(cab, 1.04 * k, 0.12 * k, 1.56 * k, 0, 1.44 * k, 0, jaune, 0.5, 0.3);
+  for (const [cx2, cz2] of [[-0.46, 0.7], [0.46, 0.7], [-0.46, -0.7], [0.46, -0.7]])
+    box(cab, 0.09 * k, 1.44 * k, 0.09 * k, cx2 * k, 0.72 * k, cz2 * k, jaune, 0.5, 0.35);
+  glass(cab, 0.88 * k, 1.3 * k, 0.04 * k, 0, 0.74 * k, 0.74 * k);
+  glass(cab, 0.04 * k, 1.3 * k, 1.36 * k, -0.48 * k, 0.74 * k, 0);
+  glass(cab, 0.04 * k, 1.3 * k, 1.36 * k, 0.48 * k, 0.74 * k, 0);
+  box(cab, 0.3 * k, 0.3 * k, 0.26 * k, 0.1 * k, 0.3 * k, -0.4 * k, 0x23282b, 0.7);      // siège
+  box(cab, 0.3 * k, 0.4 * k, 0.1 * k, 0.1 * k, 0.6 * k, -0.52 * k, 0x23282b, 0.7);
+  lamp(cab, 0.09 * k, -0.3 * k, 1.4 * k, 0.6 * k);
+  lamp(cab, 0.09 * k, 0.3 * k, 1.4 * k, 0.6 * k);
+  const gyro = cyl(tur, 0.11 * k, 0.13 * k, 0.16 * k, 10, 0.3 * k, 2.3 * k, 0.4 * k, 0xffb300, 0.4);
+  gyro.material = matLamp();
+  // garde-corps
+  for (const sx of [-1, 1])
+    cyl(tur, 0.035 * k, 0.035 * k, 1.9 * k, 6, sx * 1.1 * k, 1.05 * k, -0.6 * k, 0x9aa7ad, 0.5, 0.5).rotation.x = Math.PI / 2;
+  // ---- Bras : flèche, balancier, godet ----
+  const L1 = big ? 8.6 : 5.2, L2 = big ? 8.2 : 4.9;
+  const bw = 0.4 * k;
+  const bp = new THREE.Group(); tur.add(bp); bp.position.set(0.5 * k, 0.55 * k, 1.5 * k);
+  box(bp, bw, bw * 1.3, L1 * 0.98, 0, 0, L1 / 2, jaune, 0.45, 0.35);
+  box(bp, bw * 1.15, bw * 0.4, L1 * 0.3, 0, bw * 0.5, L1 * 0.3, 0xd98500, 0.5, 0.35);
+  const sp = new THREE.Group(); bp.add(sp); sp.position.z = L1;
+  cyl(bp, bw * 0.5, bw * 0.5, bw * 1.5, 10, 0, 0, L1, 0x5a6a72, 0.4, 0.6).rotation.x = Math.PI / 2;
+  box(sp, bw * 0.8, bw, L2 * 0.98, 0, 0, L2 / 2, 0xffa726, 0.45, 0.35);
+  const bk = new THREE.Group(); sp.add(bk); bk.position.z = L2;
+  cyl(sp, bw * 0.4, bw * 0.4, bw * 1.2, 10, 0, 0, L2, 0x5a6a72, 0.4, 0.6).rotation.x = Math.PI / 2;
+  // Godet creux : dos, fond, lèvre, flancs, dents
+  const bs = big ? 2.7 : 1.5, god = big ? 0xd84315 : 0xf57c00;
+  box(bk, bs, bs * 0.52, bs * 0.08, 0, -bs * 0.14, 0.02 * bs, god, 0.5, 0.4);
+  const fond = box(bk, bs, bs * 0.08, bs * 0.46, 0, -bs * 0.38, bs * 0.22, god, 0.5, 0.4);
+  fond.rotation.x = -0.32;
+  const levre = box(bk, bs, bs * 0.07, bs * 0.34, 0, -bs * 0.3, bs * 0.6, god, 0.5, 0.45);
+  levre.rotation.x = 0.26;
+  for (const sx of [-1, 1])
+    box(bk, bs * 0.07, bs * 0.5, bs * 0.9, sx * bs * 0.48, -bs * 0.2, bs * 0.34, 0xbf360c, 0.5, 0.4);
+  for (let q = 0; q < 5; q++)
+    box(bk, bs * 0.1, bs * 0.13, bs * 0.2, -bs * 0.34 + q * bs * 0.17, -bs * 0.26, bs * 0.8, 0xcfd8dc, 0.3, 0.85);
+  // ---- Vérins hydrauliques, orientés chaque image ----
+  const verin = (ep, corps) => {
+    const vg = new THREE.Group(); tur.add(vg);
+    vg.position.x = 0.5 * k;
+    cyl(vg, ep, ep, 0.62, 10, 0, 0, -0.19, corps, 0.35, 0.7).rotation.x = Math.PI / 2;
+    cyl(vg, ep * 0.55, ep * 0.55, 0.62, 8, 0, 0, 0.2, 0xd6dde0, 0.15, 0.95).rotation.x = Math.PI / 2;
+    cyl(vg, ep * 1.25, ep * 1.25, 0.1, 10, 0, 0, -0.46, 0x5a6a72, 0.4, 0.7).rotation.x = Math.PI / 2;
+    return vg;
+  };
+  const vB = verin(0.13 * k, 0x9aa7ad), vS = verin(0.115 * k, 0x9aa7ad);
+  g.traverse(m => { if (m.isMesh && m.material !== matGlass()) m.castShadow = true; });
+  return { g: g, tur: tur, bp: bp, sp: sp, bk: bk, vB: vB, vS: vS,
+           L1: L1, L2: L2, k: k, bw: bw,
+           pivY: 1.32 * k + 0.55 * k, pivZ: 1.5 * k, pivX: 0.5 * k,
+           locY: 0.55 * k, locZ: 1.5 * k };
+}
+
+// Place un vérin entre deux points du plan (z, y) de la tourelle
+function poseVerin(vg, az, ay, bz, by) {
+  const dz = bz - az, dy = by - ay, len = Math.hypot(dz, dy) || 1e-3;
+  vg.position.set(vg.position.x, (ay + by) / 2, (az + bz) / 2);
+  vg.rotation.x = -Math.atan2(dy, dz);
+  vg.scale.z = len;
+  return len;
+}
+
+// Cinématique inverse à deux segments, dans le plan vertical du bras.
+// d = distance horizontale depuis l'axe de la flèche, h = dénivelé (négatif vers le bas).
+function brasIK(L1, L2, d, h) {
+  let r = Math.hypot(d, h);
+  const rmin = Math.abs(L1 - L2) + 0.05, rmax = L1 + L2 - 0.08;
+  r = clamp(r, rmin, rmax);
+  const ang = Math.atan2(h, d);
+  let cphi = (r * r - L1 * L1 - L2 * L2) / (2 * L1 * L2);
+  const phi = -Math.acos(clamp(cphi, -1, 1));            // balancier replié vers le bas
+  const a1 = ang - Math.atan2(L2 * Math.sin(phi), L1 + L2 * Math.cos(phi));
+  return { a1: a1, phi: phi };
+}
+
+/* ---- Transports (suivent le joueur sur sa trace) ---- */
+let haulGroup = null, haulUnits = [], loadMeshes = [], handItems = [];
+function buildHauler(t) {
+  if (haulGroup) scene.remove(haulGroup);
+  for (const h of handItems) if (h.parent) h.parent.remove(h);
+  handItems = [];
+  haulGroup = new THREE.Group(); scene.add(haulGroup);
+  haulUnits = []; loadMeshes = [];
+  // Contenant porté dans la main gauche : il suit le bras, pas la trace
+  const enMain = () => {
+    const g = new THREE.Group(); elbL.add(g); g.position.set(0.02, -0.46, 0.1);
+    handItems.push(g); haulUnits.push({ g: g, dist: 0, hand: true });
+    return g;
+  };
+  const unit = (dist) => { const g = new THREE.Group(); haulGroup.add(g); haulUnits.push({ g: g, dist: dist }); return g; };
+  // Timon : pivote à l'avant du véhicule tiré et vise le crochet de celui qui le tire.
+  // frontZ = bord avant du châssis, towDist = position du crochet le long de la trace.
+  const atteler = (frontZ, hauteur, towDist, epais) => {
+    const u = haulUnits[haulUnits.length - 1];
+    const tm = new THREE.Group(); u.g.add(tm); tm.position.set(0, hauteur, frontZ);
+    cyl(tm, epais, epais, 1, 8, 0, 0, 0.5, 0x37474f, 0.5, 0.5).rotation.x = Math.PI / 2;
+    sph(tm, epais * 1.8, 0, 0, 1, 0x90a4ae, 0.3);
+    u.timon = tm; u.towDist = towDist; u.timonAt = { z: frontZ, y: hauteur };
+    return tm;
+  };
+
+  if (t === 0) {                                  // À LA CUILLÈRE : rien à porter
+    return;
+  } else if (t === 1) {                           // BOL
+    const g = enMain();
+    cyl(g, 0.115, 0.075, 0.085, 14, 0, 0, 0, 0xe3e7ea, 0.4, 0.15);
+    cyl(g, 0.118, 0.118, 0.012, 14, 0, 0.045, 0, 0xcfd6da, 0.4, 0.2);
+    loadMeshes.push(cyl(g, 0.1, 0.07, 0.07, 14, 0, 0.005, 0, 0xe3c285, 0.95));
+    haulGroup.visible = false;
+  } else if (t === 2) {                           // SEAU
+    const g = enMain();
+    g.position.set(0.04, -0.58, 0.08);
+    cyl(g, 0.145, 0.105, 0.24, 16, 0, 0, 0, 0x9aa7ad, 0.45, 0.45);
+    cyl(g, 0.15, 0.15, 0.016, 16, 0, 0.125, 0, 0x7d8a91, 0.45, 0.5);
+    cyl(g, 0.108, 0.108, 0.014, 16, 0, -0.123, 0, 0x7d8a91, 0.45, 0.5);
+    for (const sx of [-1, 1]) {                   // anse
+      const br = cyl(g, 0.012, 0.012, 0.3, 6, sx * 0.13, 0.12, 0, 0x5f6b71, 0.4, 0.6);
+      br.rotation.z = sx * 0.55;
+    }
+    cyl(g, 0.012, 0.012, 0.26, 6, 0, 0.26, 0, 0x5f6b71, 0.4, 0.6).rotation.z = Math.PI / 2;
+    loadMeshes.push(cyl(g, 0.128, 0.1, 0.2, 16, 0, 0.01, 0, 0xe3c285, 0.95));
+    haulGroup.visible = false;
+  } else if (t === 3) {                           // BROUETTE, poussée devant soi
+    const g = unit(-1.95);
+    const tray = new THREE.Group(); g.add(tray);
+    box(tray, 1.25, 0.1, 1.5, 0, 0.72, 0.1, 0xc2410c, 0.6, 0.2);
+    box(tray, 0.08, 0.42, 1.5, -0.62, 0.92, 0.1, 0xd4500f, 0.6, 0.2);
+    box(tray, 0.08, 0.42, 1.5, 0.62, 0.92, 0.1, 0xd4500f, 0.6, 0.2);
+    box(tray, 1.25, 0.42, 0.08, 0, 0.92, 0.88, 0xd4500f, 0.6, 0.2);
+    box(tray, 1.25, 0.3, 0.08, 0, 0.86, -0.64, 0xb03d0b, 0.6, 0.2);
+    loadMeshes.push(box(tray, 1.05, 0.5, 1.3, 0, 0.95, 0.1, 0xe3c285, 0.95));
+    cyl(g, 0.05, 0.05, 1.9, 8, -0.5, 0.72, -1.2, 0x8d6e63, 0.85).rotation.x = Math.PI / 2;
+    cyl(g, 0.05, 0.05, 1.9, 8, 0.5, 0.72, -1.2, 0x8d6e63, 0.85).rotation.x = Math.PI / 2;
+    box(g, 0.1, 0.5, 0.1, -0.5, 0.42, -0.5, 0x546e7a, 0.5);
+    box(g, 0.1, 0.5, 0.1, 0.5, 0.42, -0.5, 0x546e7a, 0.5);
+    wheel(g, 0, 0.4, 1.05, 0.4, 0.18);
+    cyl(g, 0.12, 0.12, 0.22, 10, 0, 0.4, 1.05, 0xb0bec5, 0.4, 0.8).rotation.z = Math.PI / 2;
+    box(g, 1.1, 0.06, 0.06, 0, 0.5, -1.0, 0x6d4c41, 0.85);               // entretoise
+    for (const sx of [-1, 1]) cyl(g, 0.075, 0.075, 0.26, 8, sx * 0.5, 0.72, -2.05, 0x3e2723, 0.9).rotation.z = Math.PI / 2;
+  } else if (t === 4) {                           // REMORQUE
+    const g = unit(3.2);
+    box(g, 1.9, 0.14, 2.9, 0, 0.78, 0, 0x455a64, 0.7, 0.3);
+    box(g, 0.1, 0.62, 2.9, -0.95, 1.1, 0, 0xffa000, 0.6, 0.2);
+    box(g, 0.1, 0.62, 2.9, 0.95, 1.1, 0, 0xffa000, 0.6, 0.2);
+    box(g, 1.9, 0.62, 0.1, 0, 1.1, 1.45, 0xffa000, 0.6, 0.2);
+    box(g, 1.9, 0.62, 0.1, 0, 1.1, -1.45, 0xffa000, 0.6, 0.2);
+    loadMeshes.push(box(g, 1.7, 0.8, 2.7, 0, 1.2, 0, 0xe3c285, 0.95));
+    box(g, 0.24, 0.5, 0.24, 0, 0.45, 0, 0x37474f, 0.6);
+    wheel(g, -1.02, 0.46, -0.1, 0.46, 0.26); wheel(g, 1.02, 0.46, -0.1, 0.46, 0.26);
+    atteler(1.45, 0.7, 0.45, 0.07);           // tirée à la main par le joueur
+  } else if (t === 5) {                           // TRACTEUR + BENNE
+    const g = unit(4.2);
+    box(g, 1.9, 0.8, 3.2, 0, 1.15, 0.5, 0x2e7d32, 0.55, 0.25);
+    box(g, 1.3, 0.1, 1.2, 0, 1.6, 1.6, 0x1b5e20, 0.6);
+    box(g, 1.5, 1.25, 1.5, 0, 2.1, -0.5, 0x388e3c, 0.5, 0.2);
+    glass(g, 1.3, 0.85, 0.05, 0, 2.2, 0.28);
+    glass(g, 1.3, 0.8, 0.05, 0, 2.15, -1.22);
+    cyl(g, 0.09, 0.11, 0.85, 10, -0.55, 2.3, 0.1, 0x23282b, 0.5, 0.6);   // échappement
+    for (const sx of [-1, 1]) {
+      const gb = cyl(g, 1.16, 1.16, 0.12, 14, sx * 1.12, 0.95, -0.9, 0x1b5e20, 0.6, 0.2);
+      gb.rotation.z = Math.PI / 2; gb.castShadow = false;
+      lamp(g, 0.12, sx * 0.62, 1.45, 2.05);
+    }
+    box(g, 0.56, 0.12, 0.5, 0, 1.62, -0.05, 0x23282b, 0.7);              // assise
+    box(g, 0.56, 0.44, 0.1, 0, 1.84, -0.28, 0x23282b, 0.7);
+    box(g, 1.0, 0.3, 0.22, 0, 1.0, 2.3, 0x37474f, 0.6, 0.4);             // masse avant
+    wheel(g, -1.05, 0.95, -0.9, 0.95, 0.5); wheel(g, 1.05, 0.95, -0.9, 0.95, 0.5);
+    wheel(g, -0.95, 0.55, 1.75, 0.55, 0.36); wheel(g, 0.95, 0.55, 1.75, 0.55, 0.36);
+    box(g, 0.5, 0.18, 0.7, 0, 0.75, -1.45, 0x263238, 0.6, 0.5);    // chape d'attelage
+    cyl(g, 0.08, 0.08, 0.34, 8, 0, 0.62, -1.7, 0x90a4ae, 0.3, 0.7);
+    const b = unit(7.9);
+    box(b, 2.3, 0.16, 3.6, 0, 0.95, 0, 0x37474f, 0.7, 0.3);
+    box(b, 0.12, 1.0, 3.6, -1.15, 1.45, 0, 0xc62828, 0.6, 0.2);
+    box(b, 0.12, 1.0, 3.6, 1.15, 1.45, 0, 0xc62828, 0.6, 0.2);
+    box(b, 2.3, 1.0, 0.12, 0, 1.45, 1.8, 0xc62828, 0.6, 0.2);
+    box(b, 2.3, 1.0, 0.12, 0, 1.45, -1.8, 0xc62828, 0.6, 0.2);
+    loadMeshes.push(box(b, 2.1, 1.2, 3.4, 0, 1.6, 0, 0xe3c285, 0.95));
+    wheel(b, -1.22, 0.6, -0.2, 0.6, 0.34); wheel(b, 1.22, 0.6, -0.2, 0.6, 0.34);
+    atteler(1.8, 0.62, 5.7, 0.08);             // attelée au crochet du tracteur
+  } else if (t === 6) {                           // CAMION-BENNE
+    const g = unit(5.2);
+    box(g, 2.5, 0.5, 7.4, 0, 0.95, 0, 0x37474f, 0.7, 0.4);
+    box(g, 2.5, 1.7, 2.1, 0, 2.05, 2.5, 0x1565c0, 0.45, 0.3);
+    glass(g, 2.2, 1.0, 0.06, 0, 2.35, 3.55);
+    glass(g, 0.06, 0.8, 1.5, -1.27, 2.2, 2.6);
+    glass(g, 0.06, 0.8, 1.5, 1.27, 2.2, 2.6);
+    box(g, 2.6, 0.35, 0.3, 0, 1.0, 3.7, 0x263238, 0.6);
+    box(g, 1.7, 0.5, 0.12, 0, 1.55, 3.62, 0x455a64, 0.5, 0.6);           // calandre
+    for (let q = 0; q < 4; q++) box(g, 1.6, 0.05, 0.05, 0, 1.4 + q * 0.12, 3.68, 0x90a4ae, 0.4, 0.7);
+    lamp(g, 0.16, -0.95, 1.5, 3.66); lamp(g, 0.16, 0.95, 1.5, 3.66);
+    box(g, 2.5, 0.4, 0.06, 0, 0.35, -3.9, 0x1c1c1c, 0.9);                // bavette
+    cyl(g, 0.3, 0.3, 1.2, 12, -1.35, 0.9, 0.6, 0xb0bec5, 0.3, 0.8).rotation.x = Math.PI / 2;
+    cyl(g, 0.12, 0.12, 1.3, 8, -1.0, 2.9, 1.6, 0xcfd8dc, 0.3, 0.9);
+    const bd = new THREE.Group(); g.add(bd);
+    box(bd, 2.5, 0.18, 4.6, 0, 1.3, -1.6, 0x455a64, 0.7, 0.3);
+    box(bd, 0.14, 1.5, 4.6, -1.25, 2.05, -1.6, 0xfbc02d, 0.55, 0.25);
+    box(bd, 0.14, 1.5, 4.6, 1.25, 2.05, -1.6, 0xfbc02d, 0.55, 0.25);
+    box(bd, 2.5, 1.5, 0.14, 0, 2.05, -3.85, 0xfbc02d, 0.55, 0.25);
+    box(bd, 2.5, 1.5, 0.14, 0, 2.05, 0.65, 0xf9a825, 0.55, 0.25);
+    loadMeshes.push(box(bd, 2.3, 1.8, 4.4, 0, 2.2, -1.6, 0xe3c285, 0.95));
+    for (const z of [2.3, -1.3, -3.0]) { wheel(g, -1.18, 0.62, z, 0.62, 0.44); wheel(g, 1.18, 0.62, z, 0.62, 0.44); }
+  } else {                                        // TRAIN
+    const g = unit(5.4);
+    box(g, 2.6, 0.4, 7, 0, 0.8, 0, 0x263238, 0.7, 0.4);
+    cyl(g, 1.05, 1.05, 4.6, 16, 0, 1.75, 0.6, 0xb71c1c, 0.5, 0.35).rotation.x = Math.PI / 2;
+    cyl(g, 1.1, 1.1, 0.25, 16, 0, 1.75, 2.95, 0x37474f, 0.6, 0.5).rotation.x = Math.PI / 2;
+    cyl(g, 0.3, 0.22, 1.1, 12, 0, 3.0, 2.3, 0x37474f, 0.6, 0.4);
+    cyl(g, 0.38, 0.3, 0.25, 12, 0, 3.6, 2.3, 0x546e7a, 0.5, 0.5);
+    box(g, 2.3, 1.9, 2.2, 0, 2.3, -2.3, 0x8d1c1c, 0.5, 0.25);
+    glass(g, 1.9, 0.9, 0.06, 0, 2.6, -1.18);
+    for (const zz of [-0.4, 0.8, 2.0]) {                                  // cercles de chaudière
+      const ce = cyl(g, 1.09, 1.09, 0.1, 18, 0, 1.75, zz, 0x5d4037, 0.6, 0.3);
+      ce.rotation.x = Math.PI / 2; ce.castShadow = false;
+    }
+    const cp = cyl(g, 0.1, 1.25, 1.2, 4, 0, 0.8, 3.7, 0x37474f, 0.6, 0.5); // chasse-pierres
+    cp.rotation.x = -Math.PI / 2;
+    box(g, 1.5, 0.3, 0.2, 0, 0.55, 4.2, 0x263238, 0.6, 0.5);
+    cyl(g, 0.16, 0.16, 0.3, 10, -0.5, 0.9, -3.65, 0x90a4ae, 0.4, 0.7).rotation.x = Math.PI / 2;
+    cyl(g, 0.16, 0.16, 0.3, 10, 0.5, 0.9, -3.65, 0x90a4ae, 0.4, 0.7).rotation.x = Math.PI / 2;
+    box(g, 2.5, 0.25, 2.4, 0, 3.35, -2.3, 0x4e342e, 0.7);
+    sph(g, 0.22, 0, 2.3, 3.2, 0xffe082, 0.2);
+    for (const z of [2.0, 0.2, -2.0]) { wheel(g, -1.15, 0.62, z, 0.62, 0.26, 0x1a1a1a); wheel(g, 1.15, 0.62, z, 0.62, 0.26, 0x1a1a1a); }
+    for (let w = 0; w < 2; w++) {
+      const u = unit(11.5 + w * 6);
+      box(u, 2.5, 0.35, 5.4, 0, 0.78, 0, 0x263238, 0.7, 0.4);
+      box(u, 0.16, 1.7, 5.4, -1.2, 1.8, 0, 0x5d4037, 0.75, 0.1);
+      box(u, 0.16, 1.7, 5.4, 1.2, 1.8, 0, 0x5d4037, 0.75, 0.1);
+      box(u, 2.5, 1.7, 0.16, 0, 1.8, 2.7, 0x6d4c41, 0.75, 0.1);
+      box(u, 2.5, 1.7, 0.16, 0, 1.8, -2.7, 0x6d4c41, 0.75, 0.1);
+      loadMeshes.push(box(u, 2.3, 2.0, 5.2, 0, 1.95, 0, 0xe3c285, 0.95));
+      wheel(u, -1.12, 0.55, 1.7, 0.55, 0.24, 0x1a1a1a); wheel(u, 1.12, 0.55, 1.7, 0.55, 0.24, 0x1a1a1a);
+      wheel(u, -1.12, 0.55, -1.7, 0.55, 0.24, 0x1a1a1a); wheel(u, 1.12, 0.55, -1.7, 0.55, 0.24, 0x1a1a1a);
+      atteler(2.7, 0.6, w === 0 ? 8.9 : 14.3, 0.1);   // attelage au véhicule de devant
+    }
+  }
+  haulGroup.traverse(m => { if (m.isMesh && m.material !== matGlass()) m.castShadow = true; });
+  for (const m of loadMeshes) { m.userData.y0 = m.position.y; m.userData.h0 = m.geometry.parameters.height; }
+}
+
+/* ---- Zone de dépôt ---- */
+const depot = new THREE.Group(); depot.position.set(DEPOT.x, 0, DEPOT.z); scene.add(depot);
+const ring = new THREE.Mesh(new THREE.RingGeometry(1, 1.03, 128), new THREE.MeshBasicMaterial({ color: 0xff7043, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+ring.rotation.x = -Math.PI / 2; scene.add(ring);
+const zring = new THREE.Mesh(new THREE.RingGeometry(1, 1.012, 128), new THREE.MeshBasicMaterial({ color: 0xffc400, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+zring.rotation.x = -Math.PI / 2; scene.add(zring);
+let depotBuilt = -1;
+// Échelle d'accès : deux limons et quelques barreaux
+function echelle(parent, h, x, y, z, col) {
+  const g = new THREE.Group(); parent.add(g); g.position.set(x, y, z);
+  cyl(g, 0.05, 0.05, h, 6, -0.22, h / 2, 0, col, 0.5, 0.5);
+  cyl(g, 0.05, 0.05, h, 6, 0.22, h / 2, 0, col, 0.5, 0.5);
+  const n = Math.max(3, Math.round(h / 0.75));
+  for (let i = 1; i < n; i++) {
+    const r = cyl(g, 0.032, 0.032, 0.48, 5, 0, h * i / n, 0, col, 0.5, 0.5);
+    r.rotation.z = Math.PI / 2; r.castShadow = false;
+  }
+  return g;
+}
+// Tour en treillis : quatre montants et des diagonales
+function treillis(parent, h, w, col) {
+  const g = new THREE.Group(); parent.add(g);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])
+    cyl(g, 0.09, 0.09, h, 6, sx * w, h / 2, sz * w, col, 0.5, 0.4);
+  const n = Math.max(2, Math.round(h / (w * 4.2)));
+  for (let i = 0; i < n; i++) {
+    const y0 = h * i / n, hs = h / n;
+    for (const [ax, az, sens] of [[1, 0, 1], [-1, 0, -1], [0, 1, -1], [0, -1, 1]]) {
+      const d = box(g, 0.055, Math.hypot(hs, w * 2), 0.055,
+        ax * w, y0 + hs / 2, az * w, col, 0.5, 0.4);
+      if (ax) d.rotation.x = sens * Math.atan2(w * 2, hs); else d.rotation.z = sens * Math.atan2(w * 2, hs);
+      d.castShadow = false;
+    }
+    const c = box(g, w * 2, 0.06, w * 2, 0, y0, 0, col, 0.5, 0.4);
+    c.castShadow = false;
+  }
+  return g;
+}
+// Paroi en tôle nervurée
+function paroi(parent, w, h, d, x, y, z, col, nerv) {
+  box(parent, w, h, d, x, y, z, col, 0.65, 0.25);
+  const long = w > d;
+  for (let i = 0; i < nerv; i++) {
+    const t = (i + 0.5) / nerv - 0.5;
+    const r = long ? box(parent, 0.07, h * 0.94, d * 1.12, x + t * w, y, z, 0xd4dadd, 0.55, 0.3)
+                   : box(parent, w * 1.12, h * 0.94, 0.07, x, y, z + t * d, 0xd4dadd, 0.55, 0.3);
+    r.castShadow = false;
+  }
+}
+
+function buildDepot(tier) {
+  while (depot.children.length) depot.remove(depot.children[0]);
+  const R = DEPOT.flat, acier = 0x8c99a0, beton = 0x9c8c73;
+  // ---- Dalle de béton, bordure chanfreinée, marquage ----
+  cyl(depot, R, R, 0.26, 40, 0, 0.03, 0, 0x6f6150, 0.95);
+  cyl(depot, R - 0.3, R - 0.3, 0.3, 40, 0, 0.16, 0, beton, 0.95);
+  for (let i = 0; i < 4; i++) {                       // joints de dilatation
+    const j = box(depot, R * 1.9, 0.02, 0.07, 0, 0.3, (i - 1.5) * R * 0.45, 0x80735f, 0.95);
+    j.castShadow = false;
+  }
+  for (let i = 0; i < 10; i++) {                      // bande d'avertissement jaune et noire
+    const an = i / 10 * 6.2832;
+    const b2 = box(depot, 0.5, 0.1, 0.22, Math.cos(an) * (R - 0.14), 0.26, Math.sin(an) * (R - 0.14),
+      i % 2 ? 0xffc400 : 0x23282b, 0.7);
+    b2.rotation.y = -an; b2.castShadow = false;
+  }
+  // ---- Trémie : entonnoir, bride, pieds contreventés, grille ----
+  const hop = new THREE.Group(); depot.add(hop);
+  cyl(hop, 0.92, 0.34, 1.15, 16, 0, 1.12, 0, 0x55646c, 0.45, 0.55);
+  cyl(hop, 1.02, 1.02, 0.1, 16, 0, 1.74, 0, 0x3d4a52, 0.45, 0.65);     // bride supérieure
+  cyl(hop, 0.36, 0.36, 0.26, 12, 0, 0.44, 0, 0x3d4a52, 0.45, 0.65);    // buse de sortie
+  for (let i = 0; i < 5; i++) {                                         // grille d'entrée
+    const gb = cyl(hop, 0.028, 0.028, 1.9, 6, -0.72 + i * 0.36, 1.79, 0, acier, 0.4, 0.7);
+    gb.rotation.x = Math.PI / 2; gb.castShadow = false;
+  }
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    cyl(hop, 0.06, 0.06, 1.72, 6, sx * 0.78, 0.86, sz * 0.78, 0xffb300, 0.6, 0.3);
+    const br = box(hop, 0.05, 1.1, 0.05, sx * 0.78, 0.5, sz * 0.4, 0xffb300, 0.6, 0.3);
+    br.rotation.x = sz * 0.6; br.castShadow = false;
+  }
+  box(hop, 0.5, 0.34, 0.44, 0, 0.5, 0.78, 0x3d4a52, 0.5, 0.4);          // goulotte
+  box(hop, 0.3, 0.42, 0.18, 1.2, 0.95, 0.3, 0x455a64, 0.6, 0.4);        // coffret de commande
+  lamp(hop, 0.07, 1.2, 1.2, 0.3);
+  // ---- Panneau de chantier ----
+  cyl(depot, 0.055, 0.055, 1.9, 8, 1.9, 0.95, 1.5, 0x5d4037, 0.85);
+  cyl(depot, 0.055, 0.055, 1.9, 8, 2.5, 0.95, 1.5, 0x5d4037, 0.85);
+  box(depot, 1.25, 0.72, 0.06, 2.2, 1.9, 1.5, 0xff7043, 0.5);
+  for (let i = 0; i < 3; i++) {
+    const t2 = box(depot, 0.9 - i * 0.18, 0.09, 0.02, 2.2 - i * 0.05, 2.1 - i * 0.2, 1.46, 0xfff3e0, 0.5);
+    t2.castShadow = false;
+  }
+  // ---- Matériel au sol ----
+  for (let q = 0; q < 3; q++) {
+    const sk = sph(depot, 0.3, -1.5 - q * 0.12, 0.42, 1.0 + q * 0.5, 0xd7c49a, 0.95);
+    sk.scale.set(1, 0.52, 0.78); sk.rotation.y = q * 1.3;
+  }
+  box(depot, 1.5, 0.08, 0.3, -1.1, 0.36, -1.5, 0x8d6e63, 0.9);
+  cyl(depot, 0.28, 0.28, 0.6, 12, 1.3, 0.6, -1.6, 0x2e7d32, 0.6, 0.3);   // bidon
+  cyl(depot, 0.29, 0.29, 0.06, 12, 1.3, 0.92, -1.6, 0x1b5e20, 0.6, 0.3);
+
+  if (tier >= 1) {   // ---- SILO ----
+    const sx2 = -13, sz2 = -7;
+    cyl(depot, 1.5, 1.5, 6.4, 18, sx2, 4.3, sz2, 0xd5dbde, 0.45, 0.3);
+    for (const h2 of [2.2, 4.3, 6.4]) {
+      const ce = cyl(depot, 1.54, 1.54, 0.12, 18, sx2, h2, sz2, 0xaeb8bd, 0.5, 0.4);
+      ce.castShadow = false;
+    }
+    cyl(depot, 1.5, 0.45, 1.5, 18, sx2, 0.85, sz2, 0xb9c2c6, 0.5, 0.4);  // trémie conique
+    cyl(depot, 0.3, 0.3, 0.5, 10, sx2, 0.2, sz2, 0x55646c, 0.45, 0.6);
+    cyl(depot, 0, 1.7, 1.1, 18, sx2, 8.05, sz2, 0x97a2a8, 0.5, 0.4);     // toit conique
+    cyl(depot, 0.34, 0.34, 0.5, 10, sx2, 8.7, sz2, 0x55646c, 0.45, 0.6); // évent
+    for (const [ax, az] of [[-1, -1], [1, -1], [-1, 1], [1, 1]])
+      cyl(depot, 0.1, 0.1, 1.2, 6, sx2 + ax * 1.15, 0.6, sz2 + az * 1.15, acier, 0.5, 0.5);
+    echelle(depot, 7.6, sx2 + 1.62, 0, sz2, acier);
+    const tu = cyl(depot, 0.22, 0.22, 7.2, 10, sx2 + 3.7, 3.6, sz2 + 1.6, acier, 0.45, 0.55);
+    tu.rotation.z = -0.52;
+  }
+  if (tier >= 2) {   // ---- CONVOYEUR ----
+    const cv = new THREE.Group(); depot.add(cv);
+    cv.position.set(-6.5, 0, -3.5); cv.rotation.y = 0.5;
+    const L = 13;
+    const fr = new THREE.Group(); cv.add(fr); fr.rotation.x = -0.26;
+    box(fr, 1.15, 0.16, L, 0, 3.4, 0, 0x4a5a62, 0.6, 0.4);               // bande
+    box(fr, 0.1, 0.42, L, -0.62, 3.5, 0, 0xffb300, 0.6, 0.3);            // joues
+    box(fr, 0.1, 0.42, L, 0.62, 3.5, 0, 0xffb300, 0.6, 0.3);
+    for (let i = 0; i < 7; i++) {                                        // rouleaux
+      const ro = cyl(fr, 0.14, 0.14, 1.1, 10, 0, 3.26, -L / 2 + 0.9 + i * (L - 1.8) / 6, acier, 0.4, 0.6);
+      ro.rotation.z = Math.PI / 2; ro.castShadow = false;
+    }
+    box(cv, 1.5, 1.2, 1.5, 0, 5.5, -5.9, 0x3d4a52, 0.6, 0.5);            // tête motrice
+    cyl(cv, 0.4, 0.4, 0.9, 10, 0.9, 5.5, -5.9, 0x37474f, 0.5, 0.6).rotation.z = Math.PI / 2;
+    box(cv, 1.6, 1.0, 1.6, 0, 1.5, 5.6, 0x55646c, 0.55, 0.45);           // trémie de reprise
+    for (let q = 0; q < 3; q++) {
+      const hh = 1.4 + q * 1.3;
+      cyl(cv, 0.12, 0.12, hh, 6, 0, hh / 2, 3.4 - q * 3.3, acier, 0.5, 0.5);
+      const br = box(cv, 0.06, hh * 0.9, 0.06, 0.45, hh / 2, 3.4 - q * 3.3, acier, 0.5, 0.5);
+      br.rotation.z = 0.3; br.castShadow = false;
+    }
+  }
+  if (tier >= 3) {   // ---- GRUE EN TREILLIS ----
+    const gr = new THREE.Group(); depot.add(gr);
+    gr.position.set(11, 0, 9);
+    box(gr, 3.2, 0.5, 3.2, 0, 0.25, 0, 0x6f6150, 0.9);                   // massif
+    treillis(gr, 12.5, 0.55, 0xf9a825);
+    const jib = new THREE.Group(); gr.add(jib); jib.position.y = 12.6;
+    for (const sz2 of [-1, 1]) cyl(jib, 0.08, 0.08, 9.6, 6, 0, 0.38 * sz2, -4.2, 0xf9a825, 0.5, 0.4).rotation.x = Math.PI / 2;
+    for (let i = 0; i < 6; i++) {
+      const d = box(jib, 0.05, 0.05, 1.9, 0, 0, -0.6 - i * 1.6, 0xf9a825, 0.5, 0.4);
+      d.rotation.x = (i % 2 ? 1 : -1) * 0.38; d.castShadow = false;
+    }
+    box(jib, 1.0, 0.5, 1.4, 0, -0.1, 1.1, 0x37474f, 0.6, 0.4);           // contrepoids
+    box(jib, 0.9, 0.9, 1.0, 0, -0.75, -0.2, 0xffb300, 0.5, 0.3);         // cabine
+    glass(jib, 0.8, 0.6, 0.05, 0, -0.65, -0.72);
+    cyl(jib, 0.028, 0.028, 4.6, 5, 0, -2.4, -7.6, 0x23282b, 0.4, 0.8);   // câble
+    box(jib, 0.4, 0.55, 0.4, 0, -4.9, -7.6, 0xff7043, 0.5, 0.4);         // moufle
+    cyl(jib, 0.1, 0.1, 0.5, 8, 0, -5.3, -7.6, acier, 0.4, 0.7);
+  }
+  if (tier >= 4) {   // ---- ATELIER DE CRIBLAGE ----
+    const at = new THREE.Group(); depot.add(at);
+    at.position.set(16, 0, -14);
+    paroi(at, 10, 4.6, 0.25, 0, 2.3, 3.75, 0xb6bfc4, 4);                 // façade
+    paroi(at, 10, 4.6, 0.25, 0, 2.3, -3.75, 0xb6bfc4, 4);
+    paroi(at, 0.25, 4.6, 7.5, -4.9, 2.3, 0, 0xa9b3b8, 3);
+    paroi(at, 0.25, 4.6, 7.5, 4.9, 2.3, 0, 0xa9b3b8, 3);
+    for (const sz2 of [-1, 1]) {                                          // toit à deux pentes
+      const pan = box(at, 10.6, 0.22, 4.3, 0, 5.45, sz2 * 1.95, 0x55646c, 0.6, 0.4);
+      pan.rotation.x = sz2 * 0.26;
+    }
+    box(at, 10.8, 0.3, 0.4, 0, 6.05, 0, 0x3d4a52, 0.6, 0.45);            // faîtière
+    glass(at, 1.6, 1.2, 0.06, -2.6, 3.1, 3.9);
+    glass(at, 1.6, 1.2, 0.06, 2.6, 3.1, 3.9);
+    box(at, 2.8, 3.4, 0.14, 0, 1.7, 3.88, 0x6d4c41, 0.7);                // porte roulante
+    for (let i = 0; i < 6; i++) {
+      const l2 = box(at, 2.8, 0.08, 0.04, 0, 0.5 + i * 0.55, 3.97, 0x5d4037, 0.7);
+      l2.castShadow = false;
+    }
+    cyl(at, 0.42, 0.42, 3.0, 12, 3.0, 7.0, -1.5, 0x97a2a8, 0.5, 0.4);    // cheminées
+    cyl(at, 0.5, 0.5, 0.18, 12, 3.0, 8.6, -1.5, 0x55646c, 0.5, 0.5);
+    cyl(at, 0.42, 0.42, 3.0, 12, 1.4, 7.0, -1.5, 0x97a2a8, 0.5, 0.4);
+    cyl(at, 0.5, 0.5, 0.18, 12, 1.4, 8.6, -1.5, 0x55646c, 0.5, 0.5);
+    echelle(at, 5.2, -5.1, 0, 2.2, acier);
+    lamp(at, 0.14, 0, 4.4, 4.0);
+  }
+  // Les fabriques ont déjà posé castShadow ; on ne touche qu'à la réception des ombres,
+  // sinon les pièces volontairement exclues seraient réactivées.
+  depot.traverse(m => { if (m.isMesh && m.material !== matGlass()) m.receiveShadow = true; });
+}
+
+/* ---- Décor ---- */
+const decor = [];
+function buildDecor() {
+  for (const d of decor) scene.remove(d.g);
+  decor.length = 0;
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let q = 0; q < 110; q++) {
+    const x = (rnd() - 0.5) * (SIZE - 60), z = (rnd() - 0.5) * (SIZE - 60);
+    if (Math.hypot(x - DEPOT.x, z - DEPOT.z) < DEPOT.flat + 14) continue;
+    const g = new THREE.Group(); scene.add(g);
+    const kind = rnd(), sd = q * 13.7;
+    if (kind < 0.46) {                           // ROCHERS
+      const s = 0.9 + rnd() * 2.8;
+      const teinte = rnd() < 0.5 ? 0x8a7c69 : 0x9a8a71;
+      rock(g, s, 0, s * 0.42, 0, teinte, sd);
+      if (rnd() < 0.55) { const s2 = s * (0.35 + rnd() * 0.3); rock(g, s2, s * 0.95, s2 * 0.38, s * 0.35, teinte, sd + 5); }
+      if (rnd() < 0.45) { const s3 = s * 0.25; rock(g, s3, -s * 0.8, s3 * 0.4, -s * 0.5, 0x7d7060, sd + 11); }
+    } else if (kind < 0.74) {                    // CACTUS
+      const h = 2.6 + rnd() * 3.6, rt = 0.4 + rnd() * 0.12;
+      const vert = rnd() < 0.5 ? 0x4a7c43 : 0x416e3c;
+      cyl(g, rt * 0.92, rt, h, 18, 0, h / 2, 0, vert, 0.82);
+      sph(g, rt * 0.94, 0, h, 0, vert, 0.82);
+      const nb = rnd() < 0.72 ? (rnd() < 0.4 ? 2 : 1) : 0;
+      for (let b2 = 0; b2 < nb; b2++) {
+        const cote = b2 === 0 ? 1 : -1, yb = h * (0.4 + rnd() * 0.2), hb = h * 0.34;
+        cyl(g, rt * 0.6, rt * 0.6, rt * 2.6, 10, cote * rt * 1.4, yb, 0, vert, 0.82).rotation.z = Math.PI / 2;
+        cyl(g, rt * 0.58, rt * 0.6, hb, 10, cote * rt * 2.5, yb + hb / 2, 0, vert, 0.82);
+        sph(g, rt * 0.58, cote * rt * 2.5, yb + hb, 0, vert, 0.82);
+      }
+      if (rnd() < 0.3) { const f = sph(g, 0.17, 0, h + 0.1, 0, 0xe85d9b, 0.6); f.scale.y = 0.7; }
+    } else if (kind < 0.9) {                     // BUISSON SEC
+      const s = 0.55 + rnd() * 0.95;
+      for (let b2 = 0; b2 < 6; b2++) {
+        const an = b2 / 6 * 6.283 + rnd() * 0.4, l = s * (0.9 + rnd() * 1.1);
+        const st = cyl(g, 0.035, 0.07, l, 5, Math.cos(an) * s * 0.26, l * 0.46, Math.sin(an) * s * 0.26, 0x8a6b45, 0.92);
+        st.rotation.set(Math.cos(an) * 0.5, an, Math.sin(an) * 0.5);
+      }
+      rock(g, s * 0.3, 0, s * 0.1, 0, 0x7a6a52, sd + 3);
+    } else {                                     // PALMIER
+      const h = 6.5 + rnd() * 5, pen = (rnd() - 0.5) * 0.3;
+      for (let t2 = 0; t2 < 4; t2++) {           // tronc courbé, en segments
+        const y0 = h * t2 / 4, hs = h / 4;
+        const tr = cyl(g, 0.3 + 0.05 * (3 - t2), 0.36 + 0.06 * (3 - t2), hs * 1.04, 10,
+          Math.sin(pen) * y0 * 0.5, y0 + hs / 2, 0, t2 % 2 ? 0x8d6e63 : 0x7f6258, 0.9);
+        tr.rotation.z = -pen * 0.5;
+      }
+      const cx2 = Math.sin(pen) * h * 0.5;
+      sph(g, 0.46, cx2, h, 0, 0x6b8f4a, 0.88);
+      for (let f = 0; f < 7; f++) {              // palmes retombantes
+        const an = f / 7 * 6.283;
+        const pa = new THREE.Group(); g.add(pa);
+        pa.position.set(cx2, h, 0); pa.rotation.y = -an;
+        const p1 = box(pa, 0.5, 0.08, 3.4, 0, -0.35, 1.8, 0x4e7a3a, 0.85);
+        p1.rotation.x = 0.34; p1.scale.x = 1;
+      }
+      for (let c2 = 0; c2 < 3; c2++) {
+        const an = c2 / 3 * 6.283;
+        sph(g, 0.17, cx2 + Math.cos(an) * 0.4, h - 0.42, Math.sin(an) * 0.4, 0x6d4c41, 0.8);
+      }
+    }
+    // seules les grosses pièces projettent une ombre
+    let grand = 0;
+    g.traverse(m => {
+      if (!m.isMesh) return;
+      const bb = m.geometry && m.geometry.parameters || {};
+      const taille = Math.max(bb.height || 0, (bb.radius || 0) * 2, bb.depth || 0);
+      m.castShadow = taille > 0.9 && grand++ < 6;
+    });
+    decor.push({ g: g, x: x, z: z, yo: 0 });
+  }
+}
+
+/* ---- Particules ---- */
+const MAXP = 900;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(MAXP * 3), pCol = new Float32Array(MAXP * 3), pVel = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP);
+let pNext = 0;
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const dotTex = canvasTex(64, 64, (g, w) => {
+  const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.78)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, w);
+});
+const points = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 1.5, map: dotTex, vertexColors: true, transparent: true, opacity: 0.92, depthWrite: false }));
+points.frustumCulled = false; scene.add(points);
+for (let p = 0; p < MAXP; p++) pPos[p * 3 + 1] = -1e4;
+function emit(x, y, z, n, spread, up) {
+  for (let q = 0; q < n; q++) {
+    const p = pNext; pNext = (pNext + 1) % MAXP;
+    pPos[p * 3] = x + (Math.random() - 0.5) * spread;
+    pPos[p * 3 + 1] = y + Math.random() * 0.4;
+    pPos[p * 3 + 2] = z + (Math.random() - 0.5) * spread;
+    pVel[p * 3] = (Math.random() - 0.5) * 4.5;
+    pVel[p * 3 + 1] = up * (0.5 + Math.random() * 1.6);
+    pVel[p * 3 + 2] = (Math.random() - 0.5) * 4.5;
+    const s = 0.84 + Math.random() * 0.16;
+    pCol[p * 3] = 0.94 * s; pCol[p * 3 + 1] = 0.81 * s; pCol[p * 3 + 2] = 0.57 * s;
+    pLife[p] = 0.7 + Math.random() * 0.7;
+  }
+}
+// Jet de sable qui tombe dans la gueule de la trémie (bouche à y = 1.74, rayon 0.9)
+function emitChute(x, y, z, n) {
+  for (let q = 0; q < n; q++) {
+    const p = pNext; pNext = (pNext + 1) % MAXP;
+    const a = Math.random() * 6.2832, r = Math.random() * 0.42;
+    pPos[p * 3] = x + Math.cos(a) * r;
+    pPos[p * 3 + 1] = y + Math.random() * 0.2;
+    pPos[p * 3 + 2] = z + Math.sin(a) * r;
+    pVel[p * 3] = -Math.cos(a) * 0.3;              // resserré vers l'axe
+    pVel[p * 3 + 1] = -2.0 - Math.random() * 0.8;  // vers le bas
+    pVel[p * 3 + 2] = -Math.sin(a) * 0.3;
+    const sc = 0.84 + Math.random() * 0.16;
+    pCol[p * 3] = 0.94 * sc; pCol[p * 3 + 1] = 0.81 * sc; pCol[p * 3 + 2] = 0.57 * sc;
+    // durée calculée pour que chaque grain ait franchi la bouche (y = 1.74) avant de disparaître :
+    // il s'éteint dans le cône, donc masqué par les parois
+    pLife[p] = 0.32 + Math.random() * 0.08;
+  }
+}
+function updParticles(dt) {
+  for (let p = 0; p < MAXP; p++) {
+    if (pLife[p] <= 0) { pPos[p * 3 + 1] = -1e4; continue; }
+    pLife[p] -= dt;
+    pVel[p * 3 + 1] -= 13 * dt;
+    pPos[p * 3] += pVel[p * 3] * dt;
+    pPos[p * 3 + 1] += pVel[p * 3 + 1] * dt;
+    pPos[p * 3 + 2] += pVel[p * 3 + 2] * dt;
+    if (pPos[p * 3 + 1] < -2) pLife[p] = 0;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+  pGeo.attributes.color.needsUpdate = true;
+}
+// Anneau de visée
+const brush = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 72), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
+brush.rotation.x = -Math.PI / 2; scene.add(brush);
+
+/* ---- Visée : rayon caméra vers curseur, posé sur le terrain ---- */
+const aim = { x: 0, y: 0, has: false };
+const lastAim = { x: 0, z: 0, ok: false };
+const _rd = new THREE.Vector3();
+function aimPoint() {
+  _rd.set(aim.x, aim.y, 0.5).unproject(camera).sub(camera.position).normalize();
+  if (_rd.y > -1e-3) return null;                 // le curseur vise le ciel
+  const ox = camera.position.x, oy = camera.position.y, oz = camera.position.z;
+  let t0 = 0;
+  for (let i = 0; i < 200; i++) {
+    const t1 = t0 + 0.4 + t0 * 0.04;
+    const x = ox + _rd.x * t1, y = oy + _rd.y * t1, z = oz + _rd.z * t1;
+    if (Math.abs(x) > HALF || Math.abs(z) > HALF || y < -5) return null;
+    if (y - heightAt(x, z) <= 0) {
+      let a = t0, b = t1;                          // bissection pour le point exact
+      for (let k = 0; k < 14; k++) {
+        const m = (a + b) * 0.5;
+        if (oy + _rd.y * m - heightAt(ox + _rd.x * m, oz + _rd.z * m) > 0) a = m; else b = m;
+      }
+      const m = (a + b) * 0.5;
+      return { x: ox + _rd.x * m, z: oz + _rd.z * m };
+    }
+    t0 = t1;
+  }
+  return null;
+}
+
+/* ---- Trace pour le suivi des transports ---- */
+let trail = [];
+function seedTrail() {
+  trail = [];
+  const bx = -Math.sin(S.yaw), bz = -Math.cos(S.yaw);   // derrière le joueur
+  for (let q = 0; q < 80; q++) trail.push({ x: S.px + bx * q * 0.5, z: S.pz + bz * q * 0.5 });
+}
+function pushTrail(x, z) {
+  if (!trail.length) { trail.push({ x: x, z: z }); return; }
+  trail[0].x = x; trail[0].z = z;                 // tête collée au joueur : plus de saccade
+  const a = trail[1];
+  if (!a || Math.hypot(x - a.x, z - a.z) > 0.4) {
+    trail.unshift({ x: x, z: z });
+    if (trail.length > 320) trail.pop();
+  }
+}
+function sampleTrail(d) {
+  if (d < 0) {                       // devant le joueur, selon son cap
+    const h = trail[0];
+    return { x: h.x + Math.sin(S.yaw) * -d, z: h.z + Math.cos(S.yaw) * -d, ang: S.yaw };
+  }
+  let acc = 0;
+  for (let q = 1; q < trail.length; q++) {
+    const a = trail[q - 1], b = trail[q], seg = Math.hypot(b.x - a.x, b.z - a.z);
+    if (acc + seg >= d) {
+      const t = seg > 1e-5 ? (d - acc) / seg : 0;
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, ang: Math.atan2(a.x - b.x, a.z - b.z) };
+    }
+    acc += seg;
+  }
+  const e = trail[trail.length - 1], p = trail[Math.max(0, trail.length - 2)];
+  return { x: e.x, z: e.z, ang: Math.atan2(p.x - e.x, p.z - e.z) };
+}
+
+/* ========== MINICARTE ========== */
+const MMS = 176;
+let mmCtx = null, mmImg = null, mmTick = 0;
+function initMinimap() {
+  const c = $('mm');
+  if (!c || !c.getContext) return;
+  mmCtx = c.getContext('2d');
+  if (mmCtx && mmCtx.createImageData) mmImg = mmCtx.createImageData(MMS, MMS);
+}
+function drawMinimap() {
+  if (!mmCtx || !mmImg) return;
+  const d = mmImg.data;
+  for (let py = 0; py < MMS; py++) {
+    const j = Math.min(N, Math.round(py / (MMS - 1) * N));
+    const row = j * V;
+    for (let px = 0; px < MMS; px++) {
+      const i = Math.min(N, Math.round(px / (MMS - 1) * N));
+      const h = H[row + i], o = (py * MMS + px) * 4;
+      if (h <= 1e-4) { d[o] = 92; d[o + 1] = 74; d[o + 2] = 56; }       // sol nu
+      else {
+        // racine carrée : même 1,5 cm de sable reste bien visible
+        const f = Math.min(1, Math.sqrt(h / 8));
+        d[o] = 236 - f * 52; d[o + 1] = 212 - f * 86; d[o + 2] = 146 - f * 78;
+      }
+      d[o + 3] = 255;
+    }
+  }
+  mmCtx.putImageData(mmImg, 0, 0);
+  const sc = MMS / SIZE;
+  const toX = wx => (wx + HALF) * sc, toZ = wz => (wz + HALF) * sc;
+  if (!mmCtx.beginPath) return;
+  // portée du dépôt
+  mmCtx.lineWidth = 1;
+  mmCtx.strokeStyle = 'rgba(139,195,74,.95)';
+  mmCtx.beginPath();
+  mmCtx.arc(toX(DEPOT.x), toZ(DEPOT.z), Math.max(2, collectR() * sc), 0, 6.2832);
+  mmCtx.stroke();
+  // limite du chantier en cours
+  mmCtx.lineWidth = 1.5;
+  mmCtx.strokeStyle = 'rgba(255,196,0,.95)';
+  mmCtx.beginPath();
+  mmCtx.arc(toX(DEPOT.x), toZ(DEPOT.z), Math.min(MMS, zone().r * sc), 0, 6.2832);
+  mmCtx.stroke();
+  // dépôt
+  mmCtx.fillStyle = '#ff7043';
+  mmCtx.fillRect(toX(DEPOT.x) - 2.5, toZ(DEPOT.z) - 2.5, 5, 5);
+  // joueur, avec son cap
+  const jx = toX(S.px), jz = toZ(S.pz), dx = Math.sin(S.yaw), dz = Math.cos(S.yaw);
+  mmCtx.strokeStyle = '#1b5e20';
+  mmCtx.lineWidth = 2;
+  mmCtx.beginPath();
+  mmCtx.moveTo(jx, jz);
+  mmCtx.lineTo(jx + dx * 7, jz + dz * 7);
+  mmCtx.stroke();
+  mmCtx.fillStyle = '#76ff03';
+  mmCtx.beginPath();
+  mmCtx.arc(jx, jz, 2.6, 0, 6.2832);
+  mmCtx.fill();
+}
+
+/* ========== CHANTIERS ========== */
+let zoneLeft = 0, zoneCheck = 0;
+function initZones() { S.zoneTot = ZONES.map(z => zoneVolume(z.r)); }
+function zoneDone() {
+  const z = zone();
+  S.money += z.rw;
+  toast(`✅ ${z.n} déblayé ! Prime de ${fmt(z.rw)} €`);
+  if (S.zone < ZONES.length - 1) {
+    S.zone++;
+    setTimeout(() => toast(`📍 Nouveau chantier : ${zone().n} (rayon ${zone().r} m)`), 2700);
+  } else if (!S.won) { S.won = true; toast('🏆 Le désert est entièrement déblayé. Chapeau.'); }
+  renderShop(true);
+}
+// Recale le chantier courant sur le premier qui contient encore du sable
+function resyncZone() {
+  for (let i = 0; i < ZONES.length; i++) {
+    const tot = S.zoneTot[i] || 1;
+    if (zoneVolume(ZONES[i].r) > Math.max(0.00005, tot * 0.015)) { S.zone = i; return; }
+  }
+  S.zone = ZONES.length - 1;
+}
+function refreshZone() {
+  const z = zone();
+  zoneLeft = zoneVolume(z.r);
+  const tot = S.zoneTot[S.zone] || 1;
+  // Terminé quand il ne reste qu'une poussière : les bords de cellules ne tombent jamais pile à zéro
+  if (zoneLeft <= Math.max(0.00005, tot * 0.015) && !(S.won && S.zone === ZONES.length - 1)) zoneDone();
+}
+
+/* ========== SAUVEGARDE ========== */
+function encodeH() {
+  const q = new Uint16Array(H.length);
+  // Racine carrée : 4 micromètres de résolution sur les couches millimétriques,
+  // là où le linéaire ne donnait que 0,4 mm
+  for (let k = 0; k < H.length; k++) q[k] = Math.round(Math.sqrt(clamp(H[k] / MAX_H, 0, 1)) * 65535);
+  const b = new Uint8Array(q.buffer);
+  let s = ''; const CHK = 0x8000;
+  for (let i = 0; i < b.length; i += CHK) s += String.fromCharCode.apply(null, b.subarray(i, i + CHK));
+  return btoa(s);
+}
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(Object.assign({}, S, { v: 2, enc: 'sqrt', heights: encodeH() })));
+    const el = $('saved'); el.classList.remove('hide'); el.style.opacity = 1;
+    clearTimeout(save._t); save._t = setTimeout(() => { el.style.opacity = 0; }, 1100);
+  } catch (e) { /* stockage indisponible */ }
+}
+function load() {
+  let d;
+  try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return false; }
+  if (!d || typeof d.heights !== 'string') return false;
+  try {
+    const bin = atob(d.heights), b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    const q = new Uint16Array(b.buffer);
+    if (q.length !== H.length) return false;
+    const racine = d.enc === 'sqrt';
+    for (let k = 0; k < q.length; k++) {
+      const u = q[k] / 65535;
+      H[k] = racine ? u * u * MAX_H : u * MAX_H;
+    }
+  } catch (e) { return false; }
+  const base = fresh();
+  S = Object.assign(base, d);
+  S.lv = Object.assign(fresh().lv, d.lv || {});
+  if (!Array.isArray(S.owned) || S.owned.length !== TOOLS.length) S.owned = fresh().owned;
+  S.haul = clamp(S.haul | 0, 0, HAULERS.length - 1);
+
+  S.haul = clamp(S.haul | 0, 0, HAULERS.length - 1);
+  S.tool = (() => { let b = 0; for (let i = 0; i < TOOLS.length; i++) if (S.owned[i]) b = i; return b; })();
+  delete S.heights; delete S.v; delete S.enc;
+  const ancienne = d.enc !== 'sqrt';
+  if (ancienne) S.haul = clamp((S.haul | 0) + 3, 0, HAULERS.length - 1);  // bol et seau insérés avant la brouette
+  S.zone = clamp(S.zone | 0, 0, ZONES.length - 1);
+  if (!Array.isArray(S.zoneTot) || S.zoneTot.length !== ZONES.length) initZones();
+  if (ancienne) resyncZone();   // les chantiers ont changé : on repart du premier non terminé
+  if (!S.initial || S.initial <= 0) S.initial = totalVolume() + (S.dug || 0);
+  return true;
+}
+function newGame() {
+  S = fresh();                       // tire une nouvelle graine
+  genTerrain();
+  buildDecor();
+  S.initial = totalVolume();
+  initZones();
+  fullRefresh();
+  seedTrail();
+  buildTool(0); buildHauler(0); depotBuilt = -1;
+  renderShop(true);
+  save();
+  toast('Nouveau chantier. Bon courage avec la cuillère !');
+}
+
+/* ========== INTERFACE ========== */
+function toast(m) {
+  const t = $('toast'); t.textContent = m; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+const ALLUP = DEPOT_UP.concat(UPGRADES);
+let sigShop = null;
+const sigOf = () => S.tool + '|' + S.owned.join('') + '|' + S.haul + '|' + ALLUP.map(u => S.lv[u.k]).join(',');
+
+// Prix exigé par un bouton d'achat, pour n'ajuster que son état actif/inactif
+function btnPrice(b) {
+  if (b.dataset.bt !== undefined) return TOOLS[+b.dataset.bt].p;
+  if (b.dataset.bh !== undefined) { const h = HAULERS[S.haul + 1]; return h ? h.p : Infinity; }
+  if (b.dataset.up) {
+    const u = ALLUP.find(x => x.k === b.dataset.up);
+    return u ? (S.lv[u.k] >= u.max ? Infinity : costOf(u.base, S.lv[u.k])) : Infinity;
+  }
+  return null;
+}
+// Mise à jour légère : on ne touche qu'à .disabled, jamais au innerHTML,
+// sinon le bouton sous le curseur est remplacé en pleine frappe.
+function refreshAfford() {
+  const body = $('shopBody');
+  if (!body.querySelectorAll) return;
+  const btns = body.querySelectorAll('button[data-bt],button[data-bh],button[data-up]');
+  for (let q = 0; q < btns.length; q++) {
+    const b = btns[q], pr = btnPrice(b);
+    if (pr !== null) b.disabled = S.money < pr;
+  }
+}
+// L'outil en service est toujours le meilleur possédé : aucun choix à faire
+function bestTool() { let b = 0; for (let i = 0; i < TOOLS.length; i++) if (S.owned[i]) b = i; return b; }
+function syncTool() {
+  const b = bestTool();
+  if (S.tool !== b) { S.tool = b; buildTool(b); }
+}
+function renderShop(force) {
+  const sg = sigOf();
+  if (!force && sg === sigShop) { refreshAfford(); return; }
+  sigShop = sg;
+  $('lZone').innerHTML = ZONES.map((z, i) => {
+    const st = i < S.zone ? '✅ terminé' : i === S.zone ? '🚧 en cours' : '🔒 à venir';
+    return `<div class="card ${i === S.zone ? 'cur' : ''}"><div class="ic">${i < S.zone ? '✅' : i === S.zone ? '📍' : '🔒'}</div>
+      <div class="info"><b>${z.n}</b><small>Rayon ${z.r} m · ${st}</small>
+      <small>Prime à l'achèvement : ${fmt(z.rw)} €</small></div></div>`;
+  }).join('');
+  $('lTools').innerHTML = TOOLS.map((t, i) => {
+    const own = S.owned[i], cur = S.tool === i;
+    const prev = i === 0 || S.owned[i - 1];
+    const btn = own
+      ? `<button disabled>${cur ? 'En service' : 'Remisé'}</button>`
+      : prev ? `<button data-bt="${i}" ${S.money < t.p ? 'disabled' : ''}>${fmt(t.p)} €</button>`
+             : `<button disabled>🔒</button>`;
+    return `<div class="card ${cur ? 'cur' : ''}"><div class="ic">${own ? t.i : '🔒'}</div>
+      <div class="info"><b>${t.n}</b><small>${t.d}</small>
+      <small>Rayon ${t.r} m · débit ${t.rate}</small></div>${btn}</div>`;
+  }).join('');
+  $('lHaul').innerHTML = HAULERS.map((h, i) => {
+    const own = i <= S.haul, cur = i === S.haul;
+    const btn = own ? `<button disabled>${cur ? 'Attelé' : 'Remisé'}</button>`
+      : i === S.haul + 1 ? `<button data-bh="1" ${S.money < h.p ? 'disabled' : ''}>${fmt(h.p)} €</button>`
+      : `<button disabled>🔒</button>`;
+    return `<div class="card ${cur ? 'cur' : ''}"><div class="ic">${own ? h.i : '🔒'}</div>
+      <div class="info"><b>${h.n}</b><small>${h.d}</small>
+      <small>${isFinite(h.cap) ? 'Contenance ' + fmtVol(h.cap) : 'Flux continu, aucun voyage'} · vitesse ×${h.sp.toFixed(2)}${h.rm > 1 ? ' · creusage ×' + h.rm : ''}</small></div>${btn}</div>`;
+  }).join('');
+  const line = u => {
+    const lv = S.lv[u.k], c = costOf(u.base, lv), full = lv >= u.max;
+    const btn = full ? `<button disabled>Max</button>` : `<button data-up="${u.k}" ${S.money < c ? 'disabled' : ''}>${fmt(c)} €</button>`;
+    return `<div class="card"><div class="ic">${u.i}</div>
+      <div class="info"><b>${u.n}</b> <small style="display:inline;opacity:.65">niv. ${lv}/${u.max}</small>
+      <small>${u.d}</small></div>${btn}</div>`;
+  };
+  $('lDepot').innerHTML =
+    `<div class="card"><div class="ic">🏭</div><div class="info"><b>État du dépôt</b>
+      <small>Portée ${collectR()} m · ${pricePerM().toFixed(2)} €/m³ · vidage ${unloadDur().toFixed(1)} s</small></div></div>`
+    + DEPOT_UP.map(line).join('');
+  $('lUp').innerHTML = UPGRADES.map(line).join('');
+  refreshAfford();
+}
+function toggleShop(f) {
+  shopOpen = typeof f === 'boolean' ? f : !shopOpen;
+  $('shop').classList.toggle('open', shopOpen);
+  if (shopOpen) renderShop();
+}
+function updHUD() {
+  const cap = capacity();
+  const pct = S.initial > 0 ? clamp(S.dug / S.initial * 100, 0, 100) : 0;
+  $('money').textContent = fmt(S.money) + ' €';
+  $('pct').textContent = (pct < 0.1 ? pct.toFixed(3) : pct.toFixed(2)) + ' %';
+  $('progbar').style.width = pct + '%';
+  $('eq').textContent = TOOLS[S.tool].i + HAULERS[S.haul].i;
+  $('eq').title = TOOLS[S.tool].n + ' + ' + HAULERS[S.haul].n;
+  if (flux()) {
+    $('loadT').textContent = 'flux continu';
+    $('loadfill').style.width = '100%';
+    $('loadbar').classList.remove('full');
+  } else {
+    $('loadT').textContent = fmtVol(S.load) + ' / ' + fmtVol(cap);
+    $('loadfill').style.width = clamp(S.load / cap * 100, 0, 100) + '%';
+    $('loadbar').classList.toggle('full', S.load >= cap * 0.9999);
+  }
+  const z = zone(), ztot = S.zoneTot[S.zone] || 1;
+  const zp = clamp((1 - zoneLeft / ztot) * 100, 0, 100);
+  $('zoneN').textContent = '📍 ' + (S.zone + 1) + '/' + ZONES.length + ' · ' + z.n;
+  $('zonebar').style.width = zp + '%';
+  $('left').textContent = fmtVol(zoneLeft);
+}
+
+/* ========== ACTIONS BOUTIQUE ========== */
+
+$('shop').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.bt !== undefined) {
+    const i = +b.dataset.bt, t = TOOLS[i];
+    if (!S.owned[i] && S.money >= t.p && (i === 0 || S.owned[i - 1])) {
+      S.money -= t.p; S.owned[i] = true; syncTool();
+      toast(`${t.i} ${t.n} achetée et mise en service !`);
+    }
+  } else if (b.dataset.bh !== undefined) {
+    const nx = S.haul + 1, h = HAULERS[nx];
+    if (h && S.money >= h.p) {
+      S.money -= h.p; S.haul = nx;
+      S.load = isFinite(capacity()) ? Math.min(S.load, capacity()) : 0;
+      buildHauler(nx);
+      toast(`${h.i} ${h.n} : nouveau transport attelé !`);
+    }
+  } else if (b.dataset.up) {
+    const u = DEPOT_UP.concat(UPGRADES).find(x => x.k === b.dataset.up);
+    if (u) {
+      const c = costOf(u.base, S.lv[u.k]);
+      if (S.money >= c && S.lv[u.k] < u.max) {
+        S.money -= c; S.lv[u.k]++;
+        toast(`${u.i} ${u.n} → niveau ${S.lv[u.k]}`);
+      }
+    }
+  }
+  renderShop(true);
+});
+$('closeShop').addEventListener('click', () => toggleShop(false));
+
+let armed = false, armedT = 0;
+function askReset(btn, label) {
+  if (!armed) {
+    armed = true; btn.textContent = 'Cliquer encore pour confirmer';
+    clearTimeout(armedT); armedT = setTimeout(() => { armed = false; btn.textContent = label; }, 3000);
+    return;
+  }
+  armed = false; clearTimeout(armedT); btn.textContent = label;
+  newGame();
+  $('over').classList.add('hide'); started = true; showMenu(false); showHelp(false);
+}
+$('resetBtn').addEventListener('click', e => askReset(e.currentTarget, 'Réinitialiser la partie'));
+$('mReset').addEventListener('click', e => askReset(e.currentTarget, 'Réinitialiser la partie'));
+$('newBtn').addEventListener('click', e => askReset(e.currentTarget, 'Nouvelle partie'));
+$('startBtn').addEventListener('click', () => { $('over').classList.add('hide'); started = true; showMenu(false); });
+
+/* ========== ENTRÉES ========== */
+const dumpBtn = $('dumpBtn');
+dumpBtn.addEventListener('pointerdown', e => { e.preventDefault(); dumpHeld = true; });
+addEventListener('pointerup', () => { dumpHeld = false; digMouse = false; rotating = false; });
+let started = false;
+function relache() { for (const k in keys) keys[k] = false; digMouse = rotating = dumpHeld = false; }
+function showHelp(v) {
+  $('help').classList.toggle('hide', !v);
+  if (v) relache();
+  syncPause();
+}
+function showMenu(v) {
+  $('menu').classList.toggle('hide', !v);
+  if (v) { relache(); save(); toggleShop(false); showHelp(false); }
+  syncPause();
+}
+// Le jeu tourne seulement si aucun écran n'est ouvert
+function syncPause() {
+  const blocked = !started || !$('help').classList.contains('hide') || !$('menu').classList.contains('hide');
+  if (!blocked && paused) last = performance.now();
+  paused = blocked;
+}
+$('menuBtn').addEventListener('click', () => showMenu(true));
+$('helpClose').addEventListener('click', () => showHelp(false));
+$('mResume').addEventListener('click', () => showMenu(false));
+$('mHelp').addEventListener('click', () => { showMenu(false); showHelp(true); });
+$('mShop').addEventListener('click', () => { showMenu(false); toggleShop(true); });
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (k === ' ') e.preventDefault();
+  if (k === 'f1' || k === 'h') {
+    e.preventDefault();
+    if (started) showHelp($('help').classList.contains('hide'));
+    return;
+  }
+  if (k === 'escape') {
+    if (!$('help').classList.contains('hide')) showHelp(false);
+    else if (shopOpen) toggleShop(false);
+    else if (started) showMenu($('menu').classList.contains('hide'));
+    return;
+  }
+  if (!started) return;
+  if (k === 'b') { showMenu(false); toggleShop(); }
+  if (k === 'm') {                                   // minicarte
+    const b = $('mmBox');
+    b.classList.toggle('hide', !b.classList.contains('hide'));
+  }
+});
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; digMouse = rotating = dumpHeld = false; });
+cv.addEventListener('pointerdown', e => { if (e.button === 0) { setAim(e); digMouse = true; } else if (e.button === 2) rotating = true; });
+function setAim(e) {
+  aim.x = (e.clientX / innerWidth) * 2 - 1;
+  aim.y = -(e.clientY / innerHeight) * 2 + 1;
+  aim.has = true;
+}
+addEventListener('pointermove', e => {
+  if (rotating) S.camYaw -= e.movementX * 0.006;
+  else setAim(e);
+});
+cv.addEventListener('wheel', e => { S.camDist = clamp(S.camDist + e.deltaY * 0.022, 8, 70); e.preventDefault(); }, { passive: false });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+});
+
+/* ========== BOUCLE ========== */
+const UP = new THREE.Vector3(0, 1, 0), tmpV = new THREE.Vector3();
+let last = performance.now(), uiT = 0, walkPh = 0, digPh = 0, unloading = 0, dumpBonus = 1, bonusShown = false;
+const SUNDIR = new THREE.Vector3(0.45, 0.78, 0.35).normalize();
+
+function update(dt) {
+  const tool = TOOLS[S.tool];
+
+  if (keys.arrowleft) S.camYaw += dt * 1.9;
+  if (keys.arrowright) S.camYaw -= dt * 1.9;
+
+  // Déplacement relatif à la caméra
+  const ix = (keys.d ? 1 : 0) - (keys.a || keys.q ? 1 : 0);
+  const iz = (keys.w || keys.z ? 1 : 0) - (keys.s ? 1 : 0);
+  const sn = Math.sin(S.camYaw), cs = Math.cos(S.camYaw);
+  let mx = cs * ix - sn * iz, mz = -sn * ix - cs * iz;
+  const ml = Math.hypot(mx, mz);
+  let moving = false;
+  if (ml > 0 && !shopOpen) {
+    mx /= ml; mz /= ml; moving = true;
+    const sp = walkSpeed();
+    S.px = clamp(S.px + mx * sp * dt, -HALF + PAD, HALF - PAD);
+    S.pz = clamp(S.pz + mz * sp * dt, -HALF + PAD, HALF - PAD);
+    S.yaw = lerpA(S.yaw, Math.atan2(mx, mz), 1 - Math.exp(-11 * dt));
+    walkPh += sp * dt * 0.85;
+  }
+  pushTrail(S.px, S.pz);
+
+  const rad = digRadius();
+  // On ne peut pas pelleter dans la benne pendant qu'on la vide : le vidage a la priorité
+  const distDep = Math.hypot(S.px - DEPOT.x, S.pz - DEPOT.z);
+  const vidange = (keys.e || dumpHeld) && distDep < collectR() && S.load > 0 && !flux() && !shopOpen;
+  const digging = (keys[' '] || digMouse) && !shopOpen && !vidange;
+
+  // Point de creusage : sous le curseur, mais à portée de l'outil
+  const portee = Math.min(1.2 + rad * 1.3, machine ? machine.L1 + machine.L2 - 1.2 : 1e9);
+  let cx, cz;
+  const ap = aim.has ? aimPoint() : null;
+  if (ap) { lastAim.x = ap.x; lastAim.z = ap.z; lastAim.ok = true; }
+  if (lastAim.ok) {
+    let dx = lastAim.x - S.px, dz = lastAim.z - S.pz;
+    const d = Math.hypot(dx, dz);
+    if (d > portee) { dx = dx / d * portee; dz = dz / d * portee; }
+    else if (d < 0.5) { dx = Math.sin(S.yaw) * 0.9; dz = Math.cos(S.yaw) * 0.9; }
+    cx = S.px + dx; cz = S.pz + dz;
+  } else {
+    const reach = 1.0 + Math.min(rad, 3) * 0.45;
+    cx = S.px + Math.sin(S.yaw) * reach; cz = S.pz + Math.cos(S.yaw) * reach;
+  }
+  // Le personnage se tourne vers l'endroit qu'il creuse
+  if (!moving && digging) {
+    const ddx = cx - S.px, ddz = cz - S.pz;
+    if (Math.hypot(ddx, ddz) > 0.8) S.yaw = lerpA(S.yaw, Math.atan2(ddx, ddz), 1 - Math.exp(-9 * dt));
+  }
+
+  const py = heightAt(S.px, S.pz);
+  CH.position.set(S.px, py, S.pz);
+  CH.rotation.y = S.yaw;
+  const cy = heightAt(cx, cz);
+  const cap = capacity();
+  if (digging) {
+    digPh += dt * (S.tool >= 3 ? 4.2 : 7.5);
+    const room = flux() ? 1e12 : cap - S.load;
+    if (room > 1e-9) {
+      const got = digAt(cx, cz, rad, digRate() * dt, room);
+      if (got > 0) {
+        S.dug += got;
+        if (flux()) S.money += got * pricePerM();   // aspiré droit vers le dépôt
+        else S.load += got;
+        emit(cx, cy + 0.2, cz, Math.max(1, Math.ceil(70 * dt * (1 + rad * 0.12))), rad * 1.1, 2.3);
+      }
+    } else if (!bonusShown) { bonusShown = true; toast('Chargement plein — direction le dépôt (E) !'); }
+  } else { digPh *= Math.max(0, 1 - dt * 6); }
+  if (S.load < cap * 0.98) bonusShown = false;
+
+  // Animation du personnage (seulement quand il est à pied)
+  const wob = moving ? Math.sin(walkPh * 2) * 0.5 : 0;
+  if (CH.visible) {
+    const swing = moving ? Math.sin(walkPh) * 0.6 : 0;
+    const swo = moving ? -Math.sin(walkPh) * 0.6 : 0;
+    legL.rotation.x = swing; legR.rotation.x = swo;
+    // Genou : se replie vers l'arrière pendant le retour de jambe (rotation positive = flexion naturelle)
+    kneeL.rotation.x = moving ? Math.max(0, -Math.sin(walkPh - 0.6)) * 1.05 : 0.05;
+    kneeR.rotation.x = moving ? Math.max(0, Math.sin(walkPh - 0.6)) * 1.05 : 0.05;
+    chRoot.position.y = moving ? Math.abs(Math.cos(walkPh)) * 0.07 : 0;
+    chRoot.rotation.z = wob * 0.035;
+    const dSw = digging ? Math.sin(digPh) : 0;
+    if (digging) {
+      armR.rotation.x = -1.0 + dSw * 0.8;  armR.rotation.z = -0.22;
+      armL.rotation.x = -0.7 + dSw * 0.45; armL.rotation.z = 0.3;
+      elbR.rotation.x = -0.45 - dSw * 0.5;   // coude plié vers l'avant
+      elbL.rotation.x = -0.7 - dSw * 0.35;
+      chRoot.rotation.x = 0.28 + dSw * 0.12;
+    } else {
+      armR.rotation.x = moving ? swo * 0.55 : -0.06;   armR.rotation.z = 0.06;
+      armL.rotation.x = moving ? swing * 0.55 : -0.06; armL.rotation.z = -0.06;
+      elbR.rotation.x = -0.22 - (moving ? Math.max(0, -swo) * 0.35 : 0);
+      elbL.rotation.x = -0.22 - (moving ? Math.max(0, -swing) * 0.35 : 0);
+      chRoot.rotation.x = 0;
+    }
+  }
+
+  // Pelleteuse : châssis orienté à la marche, tourelle vers le point creusé,
+  // bras résolu en cinématique inverse pour que le godet touche vraiment le sol.
+  if (machine) {
+    const M = machine;
+    M.g.position.set(S.px, py, S.pz);
+    M.g.rotation.y = S.yaw;
+    const vise = Math.atan2(cx - S.px, cz - S.pz);
+    let rel = (vise - S.yaw) % (Math.PI * 2);
+    if (rel > Math.PI) rel -= Math.PI * 2;
+    if (rel < -Math.PI) rel += Math.PI * 2;
+    M.tur.rotation.y = lerpA(M.tur.rotation.y, rel, 1 - Math.exp(-7 * dt));
+    // cible dans le plan du bras
+    const dHoriz = Math.hypot(cx - S.px, cz - S.pz) - M.pivZ;
+    const bob = digging ? Math.sin(digPh) * 0.35 * M.k : 0;
+    const dVert = (cy + 0.12 * M.k + bob) - (py + M.pivY);
+    const ik = brasIK(M.L1, M.L2, Math.max(dHoriz, 0.6), dVert);
+    M.bp.rotation.x = lerpA(M.bp.rotation.x, -ik.a1, 1 - Math.exp(-11 * dt));
+    M.sp.rotation.x = lerpA(M.sp.rotation.x, -ik.phi, 1 - Math.exp(-11 * dt));
+    // Godet : orientation absolue vers le sol quelle que soit la pose du bras,
+    // dents vers le bas et l'avant, et il racle quand on creuse.
+    const absVoulu = 0.8 + (digging ? Math.sin(digPh) * 0.35 : 0);
+    const curl = clamp(absVoulu - (M.bp.rotation.x + M.sp.rotation.x), -2.8, 0.8);
+    M.bk.rotation.x = lerpA(M.bk.rotation.x, curl, 1 - Math.exp(-11 * dt));
+    // Vérins : calculés dans le plan (z, y) de la tourelle, d'après la pose réellement appliquée
+    const a1v = -M.bp.rotation.x, phv = -M.sp.rotation.x;
+    const c1 = Math.cos(a1v), s1 = Math.sin(a1v);
+    const c2 = Math.cos(a1v + phv), s2 = Math.sin(a1v + phv);
+    // Les ancrages sont décalés perpendiculairement, sur les oreilles supérieures :
+    // sans ce décalage le vérin passerait par l'axe et s'écraserait au repliement.
+    const ob = 0.3 * M.k, os = 0.3 * M.k;
+    poseVerin(M.vB, 1.0 * M.k, -0.05 * M.k,
+      M.locZ + c1 * M.L1 * 0.45 - s1 * ob, M.locY + s1 * M.L1 * 0.45 + c1 * ob);
+    const spz = M.locZ + c1 * M.L1, spy = M.locY + s1 * M.L1;
+    poseVerin(M.vS,
+      M.locZ + c1 * M.L1 * 0.62 - s1 * ob * 1.15, M.locY + s1 * M.L1 * 0.62 + c1 * ob * 1.15,
+      spz + c2 * M.L2 * 0.22 - s2 * os, spy + s2 * M.L2 * 0.22 + c2 * os);
+  }
+
+  // Transports sur la trace
+  const kSm = 1 - Math.exp(-18 * dt);
+  for (const u of haulUnits) {
+    if (u.hand) continue;                      // porté : il suit déjà le bras
+    const sp = sampleTrail(u.dist);
+    const ty = heightAt(sp.x, sp.z);
+    if (u.set) {
+      u.g.position.x += (sp.x - u.g.position.x) * kSm;
+      u.g.position.y += (ty - u.g.position.y) * kSm;
+      u.g.position.z += (sp.z - u.g.position.z) * kSm;
+    } else { u.g.position.set(sp.x, ty, sp.z); u.g.rotation.y = sp.ang; u.set = true; }
+    u.g.rotation.y = lerpA(u.g.rotation.y, sp.ang, 1 - Math.exp(-10 * dt));
+  }
+  // Chaque timon pointe vers le crochet de celui qui le tire, et s'allonge pour l'atteindre :
+  // l'attelage reste visuellement solidaire, même en virage.
+  for (const u of haulUnits) {
+    if (!u.timon || u.hand) continue;
+    const hp = sampleTrail(u.towDist);
+    const dx = hp.x - u.g.position.x, dz = hp.z - u.g.position.z;
+    const yw = u.g.rotation.y, co = Math.cos(yw), si = Math.sin(yw);
+    const ax = dx * co - dz * si, az = dx * si + dz * co - u.timonAt.z;
+    const dd = Math.hypot(ax, az) || 0.001;
+    u.timon.rotation.y = Math.atan2(ax, az);
+    u.timon.scale.z = dd;
+  }
+  const fill = clamp(S.load / cap, 0, 1);
+  for (const m of loadMeshes) {
+    m.visible = fill > 0.01;
+    m.scale.y = Math.max(0.02, fill);
+    m.position.y = m.userData.y0 - m.userData.h0 * (1 - fill) / 2;
+  }
+
+  // Dépôt
+  const tier = depotTier();
+  if (depotBuilt !== tier) { depotBuilt = tier; buildDepot(tier); }
+  const cr = collectR();
+  ring.position.set(DEPOT.x, 0.25, DEPOT.z);
+  ring.scale.set(cr, cr, 1);
+  const dist = distDep;
+  const near = dist < cr;
+  ring.material.color.setHex(near ? 0x8bc34a : 0xff7043);
+  ring.material.opacity = near ? 0.8 : 0.45;
+  // Limite du chantier en cours
+  const zr = zone().r;
+  zring.position.set(DEPOT.x, 0.2, DEPOT.z);
+  zring.scale.set(zr, zr, 1);
+  zring.visible = zr < 420;
+  dumpBtn.style.display = (near && S.load > 0 && !flux() && !shopOpen) ? 'block' : 'none';
+
+  if (vidange) {
+    if (unloading === 0) {
+      dumpBonus = S.load >= cap * 0.92 ? 1.25 : 1;
+      if (dumpBonus > 1) toast('📦 Chargement plein : prime de +25 %');
+    }
+    unloading = 1;
+    const amt = Math.min(S.load, cap / unloadDur() * dt);
+    S.load -= amt;
+    S.money += amt * pricePerM() * dumpBonus;
+    emitChute(DEPOT.x, 2.6, DEPOT.z, 4);
+  } else unloading = 0;
+
+  // Jauge de chantier, quatre fois par seconde
+  zoneCheck += dt;
+  if (zoneCheck > 0.25) { zoneCheck = 0; refreshZone(); }
+  mmTick += dt;
+  if (mmTick > 0.3) { mmTick = 0; drawMinimap(); }
+
+  // Décor posé sur le sol vivant
+  for (const d of decor) d.g.position.set(d.x, heightAt(d.x, d.z), d.z);
+
+  // Anneau de visée
+  brush.position.set(cx, cy + 0.12, cz);
+  brush.scale.set(rad, rad, 1);
+  brush.material.color.setHex(digging ? 0xffc107 : 0xffffff);
+  brush.material.opacity = digging ? 0.92 : 0.45;
+
+  updParticles(dt);
+  flushDirty();
+
+  // Caméra
+  const pitch = 0.46, d = S.camDist;
+  const camX = S.px + Math.sin(S.camYaw) * d * Math.cos(pitch);
+  const camZ = S.pz + Math.cos(S.camYaw) * d * Math.cos(pitch);
+  const camY = Math.max(py + 2.6 + d * Math.sin(pitch), heightAt(camX, camZ) + 2.2);
+  camera.position.set(camX, camY, camZ);
+  camera.lookAt(S.px, py + (machine ? 1.6 + 1.7 * machine.k : 2.2), S.pz);
+
+  // Lumière et soleil suivent le joueur
+  sun.position.set(S.px + SUNDIR.x * 160, SUNDIR.y * 160, S.pz + SUNDIR.z * 160);
+  sun.target.position.set(S.px, py, S.pz);
+  sun.target.updateMatrixWorld();
+  sunSprite.position.set(camX + SUNDIR.x * 1400, camY + SUNDIR.y * 1400, camZ + SUNDIR.z * 1400);
+
+  uiT += dt;
+  if (uiT > 0.12) { uiT = 0; updHUD(); if (shopOpen) refreshAfford(); }
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!paused) update(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+/* ========== DÉMARRAGE ========== */
+const had = load();
+if (!had) { S = fresh(); genTerrain(); S.initial = totalVolume(); initZones(); }
+fullRefresh();
+buildDecor();
+syncTool(); buildTool(S.tool);
+buildHauler(S.haul);
+seedTrail();
+$('help').classList.add('hide');     // masqués tant qu'on ne les demande pas
+$('menu').classList.add('hide');
+refreshZone();
+initMinimap(); drawMinimap();
+renderShop(true); updHUD();
+if (had) { $('startBtn').textContent = 'Reprendre'; $('newBtn').classList.remove('hide'); }
+setInterval(() => { if (!paused) save(); }, 7000);
+addEventListener('beforeunload', () => { if (!paused) save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !paused) save(); });
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
